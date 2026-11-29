@@ -50,23 +50,23 @@ public class EnemyManager : MonoBehaviour
     int loadoutIndex;
     internal ProjectilePool Projectiles { get; private set; }
     internal IReadOnlyList<Enemy> ActiveEnemies => enemies;
-    readonly AudioSource[] weaponAudio = new AudioSource[13];
-    readonly float[] nextSound = new float[13];
-    readonly float[] soundGain = new float[13];
+    readonly AudioSource[] weaponAudio = new AudioSource[16];
+    readonly float[] nextSound = new float[16];
+    readonly float[] soundGain = new float[16];
     readonly float[] loopUntil = new float[8];
 
     // 무기별 음원은 한 번만 불러오고 재생 채널 재사용
     void PrepareWeaponAudio()
     {
         string[] names = { "MachineGun", "Shotgun", "Flamethrower", "Missile", "Drill", "Mine", "Emp", "Harpoon",
-            "BulletHit", "Explosion", "FlameStart", "FlameEnd", "DrillHit" };
+            "BulletHit", "Explosion", "FlameStart", "FlameEnd", "DrillHit", "Enemy_Hit", "Enemy_Destroy", "Tank_Ram_Impact" };
         for (int i = 0; i < names.Length; i++)
         {
             var source = gameObject.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 0f;
             source.loop = i == 2 || i == 4;
-            source.clip = Resources.Load<AudioClip>("Weapons/" + names[i]);
+            source.clip = Resources.Load<AudioClip>((i < 13 ? "Weapons/" : "Combat/") + names[i]);
             weaponAudio[i] = source;
         }
     }
@@ -112,6 +112,8 @@ public class EnemyManager : MonoBehaviour
         if (kind == WeaponKind.Missile || kind == WeaponKind.Mine) return;
         WeaponSound(kind == WeaponKind.Drill ? 12 : 8, position, 0.22f);
     }
+
+    internal void EnemyHitSound(Vector2 position) => WeaponSound(13, position, 0.25f);
 
     // 일시정지·전투 종료 시 반복음을 끄고 음량 설정 즉시 반영
     void UpdateWeaponAudio()
@@ -432,6 +434,7 @@ public class EnemyManager : MonoBehaviour
                 enemy.knockbackRemaining = ramKnockbackDuration;
             }
             target.TakeDamage(new DamageHit(damage, source, point));
+            if (damage > 0) WeaponSound(15, point, 0.4f);
         }
     }
 
@@ -468,6 +471,7 @@ public class EnemyManager : MonoBehaviour
     public void Kill(Enemy e)
     {
         if (!enemies.Remove(e)) return;
+        WeaponSound(14, e.transform.position, 0.4f);
         var collector = player.GetComponent<PlayerController>();
         if (collector) collector.RecordKill();
         Vector2 position = e.transform.position;

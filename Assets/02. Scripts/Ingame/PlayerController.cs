@@ -87,6 +87,57 @@ public class PlayerController : MonoBehaviour, IDamageable
     bool wasPartInteraction;
     public void AddScrap(int amount) => Scrap += Mathf.Max(0, amount);
 
+    readonly AudioSource[] vehicleSounds = new AudioSource[6];
+    readonly float[] vehicleSoundAt = new float[6];
+
+    // 이동·피격·파괴 채널을 분리해 사망음이 끊기지 않도록 처리
+    void PrepareVehicleSounds()
+    {
+        if (vehicleSounds[0]) return;
+        string[] paths = { "Movement/Tank_Engine_Loop", "Movement/Tank_Tracks_Loop", "Movement/Tank_Boost",
+            "Combat/Player_Hit", "Combat/Player_Destroy", "Combat/Part_Break" };
+        for (int i = 0; i < paths.Length; i++)
+        {
+            var source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = i < 2;
+            source.spatialBlend = 0f;
+            source.clip = Resources.Load<AudioClip>(paths[i]);
+            vehicleSounds[i] = source;
+        }
+    }
+
+    internal void PlayVehicleSound(int index)
+    {
+        PrepareVehicleSounds();
+        var source = vehicleSounds[index];
+        if (!source.clip || Time.unscaledTime < vehicleSoundAt[index]) return;
+        vehicleSoundAt[index] = Time.unscaledTime + 0.1f;
+        source.volume = WorkshopVolume();
+        source.Play();
+    }
+
+    // 실제 속도에 따라 주행음 조절, 정지·메뉴·사망 시 반복음 정지
+    void UpdateVehicleSounds()
+    {
+        PrepareVehicleSounds();
+        bool driving = IsAlive && !encounterFinished && !PauseOpen && !AssemblyOpen && !IsFieldRepairing
+            && Time.timeScale > 0f && rb && rb.linearVelocity.sqrMagnitude > 0.0001f;
+        for (int i = 0; i < vehicleSounds.Length; i++)
+        {
+            var source = vehicleSounds[i];
+            source.volume = WorkshopVolume() * (i < 2 ? 0.35f : 1f);
+            if (i >= 2)
+            {
+                if (i != 4 && (Time.timeScale == 0f || !IsAlive)) source.Stop();
+                continue;
+            }
+            if (!driving) { source.Stop(); continue; }
+            source.pitch = Mathf.Lerp(0.85f, 1.25f, Mathf.Clamp01(rb.linearVelocity.magnitude / Mathf.Max(0.1f, speed * boostMultiplier)));
+            if (source.clip && !source.isPlaying) source.Play();
+        }
+    }
+
     readonly Dictionary<string, AudioClip> workshopClips = new();
     AudioSource workshopSound, pickupSound, repairSound;
     float nextWorkshopSound, nextPickupSound, repairSoundUntil;
@@ -556,6 +607,7 @@ public class PlayerController : MonoBehaviour, IDamageable
 
     void LateUpdate()
     {
+        UpdateVehicleSounds();
         UpdateWorkshopAudio();
         if (Time.timeScale == 0f || !IngameTutorial.Allows(TutorialAction.Fire)) return;
         var enemies = EnemyManager.Instance;
@@ -570,6 +622,7 @@ public class PlayerController : MonoBehaviour, IDamageable
 
     void OnDisable()
     {
+        foreach (var sound in vehicleSounds) if (sound) sound.Stop();
         if (workshopSound) workshopSound.Stop();
         if (pickupSound) pickupSound.Stop();
         if (repairSound) repairSound.Stop();
@@ -597,6 +650,7 @@ public class PlayerController : MonoBehaviour, IDamageable
         if (dmg <= 0 || hp <= 0 || encounterFinished || SaveTutorialSession.Active) return;
         DamageVersion++;
         hp = Mathf.Max(0, hp - weaponLayout.AbsorbDamage(dmg, source));
+        PlayVehicleSound(hp <= 0 ? 4 : 3);
         if (cameraFollow) cameraFollow.Shake();
         if (hp <= 0) Debug.Log("Player Dead");
     }
@@ -635,6 +689,7 @@ public class PlayerController : MonoBehaviour, IDamageable
         {
             boostRequested = false;
             BoostVersion++;
+            PlayVehicleSound(2);
             boostDirection = move.sqrMagnitude > 0.01f ? move.normalized :
                 (Vector2)(Quaternion.Euler(0f, 0f, rb.rotation) * Vector3.up);
             boostRemaining = boostDuration;

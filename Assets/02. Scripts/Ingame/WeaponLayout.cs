@@ -242,6 +242,7 @@ internal sealed class WeaponLayout
         // Disabled parts stay attached, but no longer protect the chassis.
         if (part.Hp <= 0) return damage;
         part.Damage(damage);
+        if (part.Hp == 0 && owner.TryGetComponent<PlayerController>(out var player)) player.PlayVehicleSound(5);
         RefreshVisual(index);
         return Mathf.CeilToInt(damage * 0.3f);
     }

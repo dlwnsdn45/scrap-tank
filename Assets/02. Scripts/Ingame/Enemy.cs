@@ -85,6 +85,7 @@ public class Enemy : CombatTarget
     {
         if (hp <= 0 || dmg <= 0) return;
         hp -= dmg;
+        if (hp > 0 && EnemyManager.Instance) EnemyManager.Instance.EnemyHitSound(transform.position);
         if (hp <= 0) EnemyManager.Instance.Kill(this);
     }
 }

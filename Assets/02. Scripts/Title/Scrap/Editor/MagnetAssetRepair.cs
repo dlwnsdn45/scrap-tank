@@ -61,7 +61,6 @@ public static class MagnetAssetRepair
             if (serialized.ApplyModifiedPropertiesWithoutUndo() && controller.gameObject.scene.IsValid())
                 EditorSceneManager.MarkSceneDirty(controller.gameObject.scene);
         }
-        Debug.Log("자석 리소스 확인 완료: 텍스처 4개, 효과음 5개 임포트 및 누락 참조 복구.");
         return true;
     }
 }
