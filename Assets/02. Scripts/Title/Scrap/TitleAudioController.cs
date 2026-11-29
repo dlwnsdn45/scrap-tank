@@ -29,6 +29,7 @@ public class TitleAudioController : MonoBehaviour
     private bool fileSelected;
     private AudioClip noticeClip;
     private AudioClip closeClip;
+    private TitleBackgroundController background;
 
     // 완료·경고 알림은 같은 클릭의 일반 버튼음보다 우선
     public void PlayNotice(string resource) => noticeClip = Resources.Load<AudioClip>(resource);
@@ -37,6 +38,7 @@ public class TitleAudioController : MonoBehaviour
     private void Start()
     {
         closeClip = Resources.Load<AudioClip>("UI/Close");
+        background = GetComponent<TitleBackgroundController>();
         source = gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
         source.spatialBlend = 0f;
@@ -92,7 +94,7 @@ public class TitleAudioController : MonoBehaviour
         float target = ScrapSceneTransition.IsTransitioning || SceneFadeController.IsTransitioning ? 0f : 1f;
         musicFade = Mathf.MoveTowards(musicFade, target, Time.unscaledDeltaTime / 0.8f);
         music.volume = bgmVolume * ChannelVolume(1) * musicFade;
-        engine.volume = sand.volume = drivingVolume * ChannelVolume(2) * musicFade;
+        engine.volume = sand.volume = background != null && background.IsCrashed ? 0f : drivingVolume * ChannelVolume(2) * musicFade;
         bool opened = false;
         bool closed = false;
         for (int i = 0; i < panels.Length; i++)

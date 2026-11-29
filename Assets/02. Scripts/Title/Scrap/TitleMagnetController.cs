@@ -4,8 +4,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
-using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -21,10 +19,7 @@ public sealed class TitleMagnetController : MonoBehaviour
     [SerializeField, Min(0f)] private float cooldown = 5f;
     private static TitleMagnetController active;
     public static bool IsPlaying => active != null;
-    private readonly TitleScrapCode hangul = new TitleScrapCode("자석");
-    private readonly TitleScrapCode keys = new TitleScrapCode("wktjr");
-    private Keyboard keyboard;
-    private float lastInput, nextAllowed;
+    private float nextAllowed;
     private bool requested;
     private Canvas canvas;
     private RectTransform canvasRect;
@@ -100,78 +95,20 @@ public sealed class TitleMagnetController : MonoBehaviour
     // 설정창과 텍스트 입력, 다른 연출 중에는 시작하지 않음
     private bool CanStart()
     {
-        if (!Application.isFocused || IsPlaying || KonamiExplosionController.IsPlaying || SceneFadeController.IsTransitioning ||
+        if (!Application.isFocused || IsPlaying || KonamiExplosionController.IsPlaying || SceneFadeController.IsTransitioning || ScrapSceneTransition.IsTransitioning ||
             (settingsPanel != null && settingsPanel.activeInHierarchy)) return false;
         var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
         return selected == null || (selected.GetComponentInParent<TMP_InputField>() == null && selected.GetComponentInParent<InputField>() == null);
     }
 
-    private void OnEnable() { BindKeyboard(); InputSystem.onEvent += OnKey; }
-
-    private void BindKeyboard()
+    public void Request()
     {
-        if (keyboard == Keyboard.current) return;
-        UnbindKeyboard();
-        keyboard = Keyboard.current;
-        if (keyboard == null) return;
-        keyboard.onTextInput += OnText;
-        keyboard.onIMECompositionChange += OnComposition;
-    }
-
-    private void UnbindKeyboard()
-    {
-        if (keyboard == null) return;
-        keyboard.onTextInput -= OnText;
-        keyboard.onIMECompositionChange -= OnComposition;
-        keyboard = null;
-    }
-
-    private void TouchInput()
-    {
-        if (Time.unscaledTime - lastInput > 3f) { hangul.Clear(); keys.Clear(); }
-        lastInput = Time.unscaledTime;
-    }
-
-    private void OnText(char value)
-    {
-        if (!CanStart()) return;
-        TouchInput();
-        if (hangul.Feed(value)) Request();
-    }
-
-    private void OnComposition(IMECompositionString value)
-    {
-        if (!CanStart()) return;
-        TouchInput();
-        if (hangul.MatchesComposition(value.ToString())) Request();
-    }
-
-    // IME 사용 여부와 관계없이 두벌식 자판의 w-k-t-j-r 순서도 인식
-    private void OnKey(InputEventPtr e, InputDevice device)
-    {
-        if (device != keyboard || keyboard == null || !CanStart() ||
-            (!e.IsA<StateEvent>() && !e.IsA<DeltaStateEvent>())) return;
-        foreach (var control in e.GetAllButtonPresses())
-        {
-            if (!(control is KeyControl key) || key.isPressed) continue;
-            TouchInput();
-            if (keyboard.ctrlKey.isPressed || keyboard.altKey.isPressed || keyboard.shiftKey.isPressed) { keys.Clear(); continue; }
-            char c = key.keyCode == Key.W ? 'w' : key.keyCode == Key.K ? 'k' : key.keyCode == Key.T ? 't' :
-                key.keyCode == Key.J ? 'j' : key.keyCode == Key.R ? 'r' : '?';
-            if (keys.Feed(c)) Request();
-        }
-    }
-
-    private void Request()
-    {
-        hangul.Clear(); keys.Clear();
-        if (Time.unscaledTime >= nextAllowed) requested = true;
+        if (isActiveAndEnabled && CanStart() && Time.unscaledTime >= nextAllowed) requested = true;
     }
 
     private void Update()
     {
-        BindKeyboard();
-        if (!CanStart()) { requested = false; hangul.Clear(); keys.Clear(); return; }
+        if (!CanStart()) { requested = false; return; }
         if (!requested) return;
         requested = false;
         ResolveReferences();
@@ -423,8 +360,8 @@ public sealed class TitleMagnetController : MonoBehaviour
         if (canvas != null) Destroy(canvas.gameObject);
         canvas = null;
         if (active == this) { active = null; nextAllowed = Time.unscaledTime + cooldown; }
-        hangul.Clear(); keys.Clear(); requested = false;
+        requested = false;
     }
 
-    private void OnDisable() { InputSystem.onEvent -= OnKey; UnbindKeyboard(); StopAllCoroutines(); Cleanup(); }
+    private void OnDisable() { StopAllCoroutines(); Cleanup(); }
 }

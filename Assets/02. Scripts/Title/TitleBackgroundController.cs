@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
@@ -18,6 +19,16 @@ public sealed class TitleBackgroundController : MonoBehaviour
     [Header("주행 연출")]
     [SerializeField, Min(0f)] private float scrollSpeed = 95f;
     [SerializeField, Range(0f, 5f)] private float shakeAmount = 1.5f;
+    [Header("연속 클릭 이스터에그")]
+    [SerializeField, Min(2)] private int rapidClickCount = 12;
+    [SerializeField, Min(0.1f)] private float rapidClickWindow = 1f;
+    private readonly Queue<float> rapidClicks = new Queue<float>();
+    private float crashAge = -1f;
+    private int crashCount;
+    private KonamiExplosionController screenExplosion;
+    private RawImage explosion, smoke;
+    private Image tankImage;
+    public bool IsCrashed => crashAge >= 0f;
 
     private RectTransform root, stage, tank;
     private readonly RawImage[] ground = new RawImage[2];
@@ -27,10 +38,17 @@ public sealed class TitleBackgroundController : MonoBehaviour
     private float distance, elapsed;
     private RawImage muzzle;
     private float lastShot = -100f;
+    private TitleScrapController scrap;
+    private TitleMagnetController magnet;
+    private float magnetAt = -1f;
+    private int shotCount;
 
     // 기존 메뉴 뒤에 배경과 주행 오브젝트 구성
     private void Awake()
     {
+        scrap = GetComponent<TitleScrapController>();
+        magnet = GetComponent<TitleMagnetController>();
+        screenExplosion = GetComponent<KonamiExplosionController>();
         root = new GameObject("Title Background", typeof(RectTransform)).GetComponent<RectTransform>();
         root.SetParent(transform, false);
         root.SetAsFirstSibling();
@@ -48,7 +66,7 @@ public sealed class TitleBackgroundController : MonoBehaviour
         stage.sizeDelta = new Vector2(1920, 1080);
         for (int i = 0; i < tracks.Length; i++) tracks[i] = Picture("Track " + i, stage, trackTexture);
         for (int i = 0; i < dust.Length; i++) dust[i] = Picture("Dust " + i, stage, dustTexture);
-        var tankImage = new GameObject("Tank", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
+        tankImage = new GameObject("Tank", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
         tank = tankImage.rectTransform;
         tank.SetParent(stage, false);
         tank.sizeDelta = new Vector2(310, 645);
@@ -67,6 +85,9 @@ public sealed class TitleBackgroundController : MonoBehaviour
         muzzle.rectTransform.anchoredPosition = new Vector2(0, tank.sizeDelta.y * 0.5f - 13f);
         muzzle.rectTransform.sizeDelta = Vector2.one * 110f;
         muzzle.enabled = false;
+        explosion = Picture("Tank Explosion", stage, muzzleTexture);
+        smoke = Picture("Tank Smoke", stage, dustTexture);
+        explosion.enabled = smoke.enabled = false;
 
         Layout();
     }
@@ -77,9 +98,30 @@ public sealed class TitleBackgroundController : MonoBehaviour
         if (!isActiveAndEnabled || !Application.isFocused ||
             (settingsPanel != null && settingsPanel.activeInHierarchy) ||
             ScrapSceneTransition.IsTransitioning || SceneFadeController.IsTransitioning ||
-            Time.unscaledTime - lastShot < fireInterval) return;
+            TitleMagnetController.IsPlaying || KonamiExplosionController.IsPlaying || magnetAt >= 0f || IsCrashed) return;
+        // 발사 대기시간의 클릭도 과열 판정에는 포함
+        while (rapidClicks.Count > 0 && Time.unscaledTime - rapidClicks.Peek() > rapidClickWindow) rapidClicks.Dequeue();
+        rapidClicks.Enqueue(Time.unscaledTime);
+        if (rapidClicks.Count >= Mathf.Max(2, rapidClickCount))
+        {
+            rapidClicks.Clear();
+            crashAge = 0f;
+            crashCount++;
+            lastShot = -100f;
+            if (titleAudio != null) titleAudio.PlayNotice("Crusher/Destroyed");
+            return;
+        }
+        if (Time.unscaledTime - lastShot < fireInterval) return;
         lastShot = Time.unscaledTime;
         if (titleAudio != null) titleAudio.PlayTankFire();
+        // 유효한 발사 다섯 번마다 기존 고철 연출 실행
+        if (++shotCount % 5 == 0 && scrap != null) scrap.RequestDrop();
+        // 열 번째 고철 낙하가 끝난 뒤 자석 실행
+        if (shotCount >= 10)
+        {
+            shotCount = 0;
+            magnetAt = Time.unscaledTime + 1f;
+        }
     }
 
     private static RawImage Picture(string label, Transform parent, Texture texture)
@@ -103,9 +145,17 @@ public sealed class TitleBackgroundController : MonoBehaviour
     // 반복 지면과 재사용 먼지·궤도 자국 갱신
     private void Update()
     {
+        // 세 번째 전복이 보인 뒤 화면 전체 폭발 실행
+        if (crashCount >= 3 && (!IsCrashed || crashAge >= 0.55f) && screenExplosion != null
+            && screenExplosion.TryPlayExplosion()) crashCount = 0;
+        if (magnetAt >= 0f && Time.unscaledTime >= magnetAt)
+        {
+            magnetAt = -1f;
+            if (magnet != null) magnet.Request();
+        }
         if (((RectTransform)transform).rect.size != previousSize) Layout();
         elapsed += Time.unscaledDeltaTime;
-        distance += scrollSpeed * Time.unscaledDeltaTime;
+        if (!IsCrashed) distance += scrollSpeed * Time.unscaledDeltaTime;
         float tile = Mathf.Max(previousSize.x, previousSize.y);
         float offset = Mathf.Repeat(distance * stage.localScale.x, tile * 2);
         for (int i = 0; i < ground.Length; i++)
@@ -137,7 +187,35 @@ public sealed class TitleBackgroundController : MonoBehaviour
             dust[i].rectTransform.anchoredPosition = new Vector2(side * (100 + age * 65), -190 - age * 300);
             dust[i].rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(90, 300, age);
             dust[i].color = new Color(0.85f, 0.76f, 0.57f, Mathf.Sin(age * Mathf.PI) * 0.4f);
+            dust[i].enabled = !IsCrashed;
         }
+        UpdateCrash();
+    }
+
+    // 폭발 후 옆으로 넘어졌다가 자동으로 복귀
+    private void UpdateCrash()
+    {
+        if (!IsCrashed) return;
+        crashAge += Time.unscaledDeltaTime;
+        float fall = Mathf.SmoothStep(0f, 1f, crashAge / 0.55f);
+        float recover = Mathf.SmoothStep(0f, 1f, (crashAge - 2.6f) / 0.8f);
+        float tilt = fall * (1f - recover);
+        tank.localRotation = Quaternion.Euler(0, 0, -85f * tilt);
+        tank.anchoredPosition = new Vector2(65f * tilt, 80f - 70f * tilt);
+        tankImage.color = Color.Lerp(Color.white, new Color(0.38f, 0.33f, 0.28f), tilt);
+        muzzle.enabled = false;
+        explosion.enabled = muzzleTexture != null && crashAge < 0.28f;
+        explosion.rectTransform.anchoredPosition = tank.anchoredPosition;
+        explosion.rectTransform.sizeDelta = Vector2.one * Mathf.Lerp(160f, 440f, Mathf.Clamp01(crashAge / 0.28f));
+        explosion.color = new Color(1f, 0.8f, 0.4f, Mathf.Clamp01(1f - crashAge / 0.28f));
+        smoke.enabled = dustTexture != null;
+        smoke.rectTransform.anchoredPosition = tank.anchoredPosition + Vector2.up * crashAge * 35f;
+        smoke.rectTransform.sizeDelta = Vector2.one * (180f + crashAge * 95f);
+        smoke.color = new Color(0.3f, 0.28f, 0.25f, 0.65f * (1f - recover));
+        if (crashAge < 3.4f) return;
+        crashAge = -1f;
+        tankImage.color = Color.white;
+        explosion.enabled = smoke.enabled = false;
     }
 
     private void OnDestroy()
@@ -146,5 +224,13 @@ public sealed class TitleBackgroundController : MonoBehaviour
     }
 
     private void OnEnable() { if (root != null) root.gameObject.SetActive(true); }
-    private void OnDisable() { if (root != null) root.gameObject.SetActive(false); }
+    private void OnDisable()
+    {
+        rapidClicks.Clear();
+        crashAge = -1f;
+        if (tankImage) tankImage.color = Color.white;
+        if (explosion) explosion.enabled = false;
+        if (smoke) smoke.enabled = false;
+        if (root != null) root.gameObject.SetActive(false);
+    }
 }

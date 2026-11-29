@@ -34,7 +34,7 @@ public sealed class KonamiExplosionController : MonoBehaviour
     // 텍스트 입력창과 설정창, 씬 전환 중에는 코드 입력 무시
     private bool CanRead()
     {
-        if (!Application.isFocused || IsPlaying || TitleMagnetController.IsPlaying || SceneFadeController.IsTransitioning ||
+        if (!Application.isFocused || IsPlaying || TitleMagnetController.IsPlaying || SceneFadeController.IsTransitioning || ScrapSceneTransition.IsTransitioning ||
             (settingsPanel != null && settingsPanel.activeInHierarchy)) return false;
         var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
         return selected == null || (selected.GetComponentInParent<TMP_InputField>() == null &&
@@ -67,9 +67,17 @@ public sealed class KonamiExplosionController : MonoBehaviour
         if (!CanRead()) { code.Clear(); queued = false; return; }
         if (!queued) return;
         queued = false;
+        TryPlayExplosion();
+    }
+
+    // 전복 이스터에그에서도 기존 폭발 연출 재사용
+    public bool TryPlayExplosion()
+    {
+        if (!isActiveAndEnabled || !CanRead() || Time.unscaledTime < nextAllowed) return false;
         if (ignition == null || fireball == null || smoke == null || embers == null)
-        { Debug.LogWarning("코나미 폭발 이미지 4개를 연결해주세요.", this); return; }
+        { Debug.LogWarning("코나미 폭발 이미지 4개를 연결해주세요.", this); return false; }
         StartCoroutine(Explode());
+        return true;
     }
 
     // 원래 UI와 별개의 최상단 캔버스 생성

@@ -3,12 +3,10 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
-using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// '바보' 입력으로 고철을 떨어뜨리고 마우스로 집어 던지는 타이틀 이스터에그
+// 탱크 클릭으로 고철을 떨어뜨리고 마우스로 집어 던지는 타이틀 이스터에그
 public sealed class TitleScrapController : MonoBehaviour
 {
     [Header("고철 리소스 (볼트, 너트, 철판, 기어 순서)")]
@@ -22,14 +20,11 @@ public sealed class TitleScrapController : MonoBehaviour
     [SerializeField, Min(1f)] private float maxThrowSpeed = 22f;
 
     private const float PixelsPerUnit = 100f;
-    private readonly TitleScrapCode hangul = new TitleScrapCode("바보");
-    private readonly TitleScrapCode latin = new TitleScrapCode("qkqh");
     private readonly List<TitleScrapPiece> pieces = new List<TitleScrapPiece>();
     private readonly List<RaycastResult> uiHits = new List<RaycastResult>();
     private readonly List<Vector2> samples = new List<Vector2>();
     private readonly List<float> sampleTimes = new List<float>();
     private readonly List<BoxCollider2D> walls = new List<BoxCollider2D>();
-    private Keyboard keyboard;
     private Scene physicsScene;
     private PhysicsScene2D physics;
     private PhysicsMaterial2D material;
@@ -40,7 +35,7 @@ public sealed class TitleScrapController : MonoBehaviour
     private AudioSource audioSource;
     private TitleScrapPiece held, hovered;
     private Vector2 size, mouseWorld;
-    private float lastInput, nextSpawn, nextPiece, nextSound, sparkEnd, shakeEnd;
+    private float nextSpawn, nextPiece, nextSound, sparkEnd, shakeEnd;
     private int pendingCount, spawnIndex;
     private bool requested, initialized;
     private bool magnetActive;
@@ -81,31 +76,6 @@ public sealed class TitleScrapController : MonoBehaviour
         initialized = true;
     }
 
-    // 한글 텍스트 이벤트와 키보드 교체에 대응
-    private void OnEnable()
-    {
-        BindKeyboard();
-        InputSystem.onEvent += OnKeyboardEvent;
-    }
-
-    private void BindKeyboard()
-    {
-        if (keyboard == Keyboard.current) return;
-        UnbindKeyboard();
-        keyboard = Keyboard.current;
-        if (keyboard == null) return;
-        keyboard.onTextInput += OnText;
-        keyboard.onIMECompositionChange += OnComposition;
-    }
-
-    private void UnbindKeyboard()
-    {
-        if (keyboard == null) return;
-        keyboard.onTextInput -= OnText;
-        keyboard.onIMECompositionChange -= OnComposition;
-        keyboard = null;
-    }
-
     // UI 입력창에서는 이스터에그를 인식하지 않음
     private static bool TextFieldFocused()
     {
@@ -114,49 +84,10 @@ public sealed class TitleScrapController : MonoBehaviour
             selected.GetComponentInParent<InputField>() != null);
     }
 
-    private void OnText(char value)
+    // 다른 연출과 충돌하거나 고철이 과도하게 생성되지 않도록 제한
+    public void RequestDrop()
     {
-        if (!initialized || Blocked || KonamiExplosionController.IsPlaying || TitleMagnetController.IsPlaying) return;
-        ExpireInput();
-        if (hangul.Feed(value)) RequestDrop();
-    }
-
-    private void OnComposition(IMECompositionString value)
-    {
-        if (!initialized || Blocked || KonamiExplosionController.IsPlaying || TitleMagnetController.IsPlaying) return;
-        ExpireInput();
-        if (hangul.MatchesComposition(value.ToString())) RequestDrop();
-    }
-
-    // 한 프레임에 여러 키가 들어와도 이벤트 순서대로 두벌식 q-k-q-h 인식
-    private void OnKeyboardEvent(InputEventPtr inputEvent, InputDevice device)
-    {
-        if (!initialized || device != keyboard || Blocked || KonamiExplosionController.IsPlaying || TitleMagnetController.IsPlaying ||
-            (!inputEvent.IsA<StateEvent>() && !inputEvent.IsA<DeltaStateEvent>())) return;
-        foreach (var control in inputEvent.GetAllButtonPresses())
-        {
-            if (!(control is KeyControl key) || key.isPressed) continue;
-            ExpireInput();
-            if (keyboard.ctrlKey.isPressed || keyboard.altKey.isPressed || keyboard.shiftKey.isPressed)
-            { latin.Clear(); continue; }
-            char value = key.keyCode == Key.Q ? 'q' : key.keyCode == Key.K ? 'k' : key.keyCode == Key.H ? 'h' : '\0';
-            if (value == '\0') latin.Clear();
-            else if (latin.Feed(value)) RequestDrop();
-        }
-    }
-
-    // 입력 사이가 길어지면 이전 글자는 버림
-    private void ExpireInput()
-    {
-        if (Time.unscaledTime - lastInput > 3f) { hangul.Clear(); latin.Clear(); }
-        lastInput = Time.unscaledTime;
-    }
-
-    // 조합 중/확정 이벤트의 중복 발생과 연속 소환 방지
-    private void RequestDrop()
-    {
-        hangul.Clear();
-        latin.Clear();
+        if (!initialized || !isActiveAndEnabled || Blocked || KonamiExplosionController.IsPlaying || TitleMagnetController.IsPlaying) return;
 
         if (pieces.Count + pendingCount >= maxPieces)
             return;
@@ -173,12 +104,10 @@ public sealed class TitleScrapController : MonoBehaviour
     private void Update()
     {
         if (!initialized) return;
-        BindKeyboard();
         if (Blocked)
         {
             Release(false);
             SetHover(null);
-            hangul.Clear(); latin.Clear();
             requested = false; pendingCount = 0;
             canvas.enabled = !SceneFadeController.IsTransitioning &&
                 !(settingsPanel != null && settingsPanel.activeInHierarchy);
@@ -191,7 +120,6 @@ public sealed class TitleScrapController : MonoBehaviour
         {
             Release(false); SetHover(null);
             requested = false; pendingCount = 0;
-            hangul.Clear(); latin.Clear();
             return;
         }
         if (requested)
@@ -549,15 +477,12 @@ public sealed class TitleScrapController : MonoBehaviour
         }
     }
 
-    // 포커스를 잃거나 종료할 때 잡은 고철과 입력 구독 해제
-    private void OnApplicationFocus(bool focus) { if (!focus) { Release(false); hangul.Clear(); latin.Clear(); } }
+    // 포커스를 잃거나 종료할 때 잡은 고철 해제
+    private void OnApplicationFocus(bool focus) { if (!focus) Release(false); }
     private void OnDisable()
     {
         Release(false);
         SetHover(null);
-        UnbindKeyboard();
-        InputSystem.onEvent -= OnKeyboardEvent;
-        hangul.Clear(); latin.Clear();
         requested = false; pendingCount = 0;
         if (canvas != null) canvas.enabled = false;
     }

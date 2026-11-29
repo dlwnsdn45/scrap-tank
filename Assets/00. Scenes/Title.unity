@@ -12941,6 +12941,8 @@ MonoBehaviour:
   titleAudio: {fileID: 1980000900}
   fireInterval: 0.5
   recoilDistance: 14
+  rapidClickCount: 12
+  rapidClickWindow: 1
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
