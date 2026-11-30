@@ -69,7 +69,7 @@ public sealed class TitleBackgroundController : MonoBehaviour
         tankImage = new GameObject("Tank", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image)).GetComponent<Image>();
         tank = tankImage.rectTransform;
         tank.SetParent(stage, false);
-        tank.sizeDelta = new Vector2(310, 645);
+        tank.sizeDelta = new Vector2(620, 1290);
         tankImage.sprite = tankSprite;
         tankImage.preserveAspect = true;
         tankImage.raycastTarget = true;

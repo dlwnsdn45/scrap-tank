@@ -1333,6 +1333,50 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1355273553}
   m_CullTransparentMesh: 1
+--- !u!1 &1538396522
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1538396524}
+  - component: {fileID: 1538396523}
+  m_Layer: 0
+  m_Name: Save Tutorial Session
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1538396523
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1538396522}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7fd61ff173784da4adfce5cb8f46426c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SaveTutorialSession
+--- !u!4 &1538396524
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1538396522}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1602894410
 GameObject:
   m_ObjectHideFlags: 0
@@ -12854,6 +12898,8 @@ MonoBehaviour:
   bgmClip: {fileID: 8300000, guid: a9b2eb1b05ca4dc18a2e17c64d7fa9d1, type: 3}
   engineClip: {fileID: 8300000, guid: 20af228ac760480e939b5d369883a0a1, type: 3}
   sandClip: {fileID: 8300000, guid: d5ded3ebe0044026a8d3084edeb2f287, type: 3}
+  tankFireClip: {fileID: 8300000, guid: 08dedc1031634778acf6c1193b174479, type: 3}
+  tankFireVolume: 0.5
   drivingVolume: 0.45
   bgmVolume: 0.55
   fileSelectedVolume: 0.35
@@ -12865,8 +12911,6 @@ MonoBehaviour:
   - {fileID: 1910000500}
   - {fileID: 1910000600}
   - {fileID: 1950005000}
-  tankFireClip: {fileID: 8300000, guid: 08dedc1031634778acf6c1193b174479, type: 3}
-  tankFireVolume: 0.5
 --- !u!114 &1980001000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12877,7 +12921,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f4feb102a13ecda4f818ee0c6fca0561, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::KonamiExplosionController
   ignition: {fileID: 2800000, guid: 8069ccdcecec1c6488db324bd6fa2291, type: 3}
   fireball: {fileID: 2800000, guid: 0360b13630c95974abb5b90a13063749, type: 3}
@@ -12902,7 +12946,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1490a83d3e864e95a54971b97a980fd1, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TitleMagnetController
   magnetTexture: {fileID: 2800000, guid: 3914786168cd48abbf3202137c55208c, type: 3}
   chainTexture: {fileID: 2800000, guid: 2330e99ffa2c4877b395e222eea0c977, type: 3}
@@ -12928,19 +12972,19 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2e43c23fec304402b4aac2252387eae9, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TitleBackgroundController
   groundTexture: {fileID: 2800000, guid: 8592f6b1e28e462a9485d67b71603d6b, type: 3}
-  tankSprite: {fileID: 7727865131416500628, guid: ccfbead0c0a2d924dbc4d08a190fe543, type: 3}
+  tankSprite: {fileID: 21300000, guid: bba97a909402d0640ad1efdb20eb5b4b, type: 3}
   dustTexture: {fileID: 2800000, guid: feaa58dc1f484f208a63ba25580d53d3, type: 3}
   trackTexture: {fileID: 2800000, guid: c31fc1dad0c0451aaf3f6b578a76f13d, type: 3}
-  scrollSpeed: 95
-  shakeAmount: 1.5
   muzzleTexture: {fileID: 2800000, guid: e1f130af5ab8453cbdb448c1d0d1eba3, type: 3}
   settingsPanel: {fileID: 1323909296}
   titleAudio: {fileID: 1980000900}
   fireInterval: 0.5
   recoilDistance: 14
+  scrollSpeed: 95
+  shakeAmount: 1.5
   rapidClickCount: 12
   rapidClickWindow: 1
 --- !u!1660057539 &9223372036854775807
@@ -12950,3 +12994,4 @@ SceneRoots:
   - {fileID: 1126425833}
   - {fileID: 109571551}
   - {fileID: 1201326046}
+  - {fileID: 1538396524}

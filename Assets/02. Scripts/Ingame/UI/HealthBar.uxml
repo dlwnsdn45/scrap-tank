@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+  <ui:VisualElement style="position: absolute; background-color: #3a4147;" picking-mode="Ignore" name="bar">
+    <ui:VisualElement style="position: absolute; left: 0; top: 0; bottom: 0; background-color: white;" picking-mode="Ignore" name="trail" />
+    <ui:VisualElement style="position: absolute; left: 0; top: 0; bottom: 0; background-color: #2f9b94;" picking-mode="Ignore" name="fill" />
+    <ui:VisualElement style="position: absolute; width: 2px; height: 2px; background-color: white; opacity: 0;" picking-mode="Ignore" class="health-spark" />
+    <ui:VisualElement style="position: absolute; width: 2px; height: 2px; background-color: white; opacity: 0;" picking-mode="Ignore" class="health-spark" />
+    <ui:VisualElement style="position: absolute; width: 2px; height: 2px; background-color: white; opacity: 0;" picking-mode="Ignore" class="health-spark" />
+    <ui:VisualElement style="position: absolute; width: 2px; height: 2px; background-color: white; opacity: 0;" picking-mode="Ignore" class="health-spark" />
+    <ui:VisualElement style="position: absolute; width: 2px; height: 2px; background-color: white; opacity: 0;" picking-mode="Ignore" class="health-spark" />
+  </ui:VisualElement>
+</ui:UXML>
