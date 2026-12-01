@@ -26,8 +26,8 @@ internal sealed class IngameUIBinder : MonoBehaviour
     PauseScreen pauseScreen;
     IngameHud hudPresentation;
     IngameTutorial tutorial;
-    Label fieldRepairLabel;
-    VisualElement fieldRepairFill;
+    Label fieldRepairLabel, fieldRepairHint, fieldRepairPercent;
+    VisualElement fieldRepairPanel, fieldRepairTrack, fieldRepairFill;
     readonly VisualElement[] swapMarkers = new VisualElement[2];
     HealthBar core;
     HealthBar bossHealth;
@@ -44,6 +44,7 @@ internal sealed class IngameUIBinder : MonoBehaviour
     {
         player = GetComponent<PlayerController>();
         view = Camera.main;
+        renderer.sortingOrder = Mathf.Max(renderer.sortingOrder, DustStormEffect.HudOrder);
         renderer.RegisterUIReloadCallback(Bind);
     }
 
@@ -64,6 +65,7 @@ internal sealed class IngameUIBinder : MonoBehaviour
         attackWarnings.generateVisualContent += DrawAttackWarnings;
         BindBossHud();
         BindControls();
+        root.Q<Button>("hud-assembly").clicked += () => SetAssembly(true);
         BindFieldRepairHud();
         pauseScreen = new PauseScreen(root, player);
         resultScreen = new ResultScreen(root);
@@ -98,17 +100,31 @@ internal sealed class IngameUIBinder : MonoBehaviour
 
     void BindFieldRepairHud()
     {
-        fieldRepairLabel = root.Q<Label>("field-repair-hud");
+        fieldRepairPanel = root.Q("field-repair-hud");
+        fieldRepairLabel = root.Q<Label>("field-repair-title");
+        fieldRepairHint = root.Q<Label>("field-repair-hint");
+        fieldRepairPercent = root.Q<Label>("field-repair-percent");
+        fieldRepairTrack = root.Q("field-repair-track");
         fieldRepairFill = root.Q("field-repair-fill");
-        fieldRepairLabel.style.display = DisplayStyle.None;
+        fieldRepairPanel.style.display = DisplayStyle.None;
     }
     void DrawFieldRepair()
     {
-        string message = player.IsFieldRepairing ? $"현장 수리 중 R 유지 고철 {player.FieldRepairCost}\n이동 불가 피격 시 취소" : player.FieldRepairNotice;
+        bool repairing = player.IsFieldRepairing;
+        string message = repairing ? "현장 수리 중 [R] 유지" : player.FieldRepairNotice;
         bool show = message != null && !player.AssemblyOpen && !player.PauseOpen && player.IsAlive;
-        IngameUIStyle.Show(fieldRepairLabel, show);
+        IngameUIStyle.Show(fieldRepairPanel, show);
         fieldRepairLabel.text = message ?? "";
-        fieldRepairFill.style.width = Length.Percent(player.FieldRepairProgress * 100f);
+        fieldRepairPanel.style.height = repairing ? 148f : 104f;
+        fieldRepairLabel.style.right = repairing ? 88f : 24f;
+        fieldRepairLabel.style.height = repairing ? 28f : 60f;
+        fieldRepairHint.text = $"고철 {player.FieldRepairCost} 이동 불가 피격 시 취소";
+        float progress = Mathf.Clamp01(player.FieldRepairProgress);
+        fieldRepairPercent.text = $"{Mathf.RoundToInt(progress * 100f)}%";
+        fieldRepairFill.style.width = Length.Percent(progress * 100f);
+        IngameUIStyle.Show(fieldRepairHint, repairing);
+        IngameUIStyle.Show(fieldRepairPercent, repairing);
+        IngameUIStyle.Show(fieldRepairTrack, repairing);
     }
 
     void DrawBossHud()
@@ -116,9 +132,15 @@ internal sealed class IngameUIBinder : MonoBehaviour
         var encounter = BossEncounterController.Instance;
         var boss = encounter ? encounter.Boss : null;
         bool active = boss && boss.State != CrusherBossController.BossState.Dead;
-        IngameUIStyle.Show(bossPanel, active);
+        float alarmTime = GameTimeManager.Instance ? GameTimeManager.Instance.ElapsedSeconds : 0f;
+        bool alarmAllowed = !SaveTutorialSession.Active && player.IsAlive &&
+            (!encounter || encounter.Result == BossEncounterController.EncounterResult.Playing);
+        bool dustAlarm = alarmAllowed && !boss &&
+            (DustStormEffect.IsWarning(alarmTime) || DustStormEffect.IsActive(alarmTime));
+        IngameUIStyle.Show(bossPanel, active || dustAlarm);
         if (active)
         {
+            bossHealth.SetColor(Red);
             string action = boss.State switch
             {
                 CrusherBossController.BossState.ChargeReady => "돌진 준비",
@@ -133,12 +155,27 @@ internal sealed class IngameUIBinder : MonoBehaviour
             bossName.text = $"분쇄차 {(boss.PhaseTwo ? "2페이즈" : "1페이즈")} {action}";
             bossHealth.Update(boss, boss.HealthFraction);
         }
+        else if (dustAlarm)
+        {
+            bool warning = DustStormEffect.IsWarning(alarmTime);
+            float remaining = (warning ? DustStormEffect.StartTime : DustStormEffect.EndTime) - alarmTime;
+            bossName.text = $"분진 폭풍 {(warning ? "예고" : "진행")} {Mathf.CeilToInt(remaining)}초";
+            bossHealth.SetColor(Amber);
+            bossHealth.Reset(player, remaining / (warning ? 5f : 60f));
+            bossHealth.Update(player, remaining / (warning ? 5f : 60f));
+        }
         string notice = null;
         if (encounter && encounter.Result == BossEncounterController.EncounterResult.Playing)
         {
             if (encounter.WarningActive) notice = "경고 분쇄차 접근 중";
             else if (boss && boss.State == CrusherBossController.BossState.Idle) notice = "분쇄차 등장";
         }
+        if (notice == null && alarmAllowed && !boss)
+        {
+            if (alarmTime >= 120f && alarmTime < 123f) notice = "⚠ 분진 발생 주의";
+            else if (alarmTime >= 180f && alarmTime < 183f) notice = "분진 가라앉음";
+        }
+        bossNotice.style.color = alarmTime >= 180f && alarmTime < 183f && !boss ? Teal : Red;
         IngameUIStyle.Show(bossNotice, notice != null);
         bossNotice.text = notice ?? "";
         bool escaping = encounter && encounter.ExitOpen && encounter.Result == BossEncounterController.EncounterResult.Playing;
@@ -251,6 +288,8 @@ internal sealed class IngameUIBinder : MonoBehaviour
         else armedMines.Clear();
         var encounter = BossEncounterController.Instance;
         if (encounter && (encounter.Boss || encounter.ExitOpen)) visible = true;
+        if (GameTimeManager.Instance && DustStormEffect.StrengthAt(GameTimeManager.Instance.ElapsedSeconds) > 0f)
+            visible = true;
         if (visible || hadAttackWarnings) attackWarnings.MarkDirtyRepaint();
         hadAttackWarnings = visible;
     }
@@ -260,6 +299,7 @@ internal sealed class IngameUIBinder : MonoBehaviour
         var manager = EnemyManager.Instance;
         if (!view || attackWarnings.panel == null) return;
         var painter = context.painter2D;
+        DrawStormLandmarks(painter);
         DrawBossWarnings(painter);
         if (!manager) return;
         painter.strokeColor = new Color(1f, .22f, .16f, .8f);
@@ -295,6 +335,33 @@ internal sealed class IngameUIBinder : MonoBehaviour
             painter.MoveTo(WarningPoint(origin));
             painter.LineTo(WarningPoint(origin + enemy.AttackDirection * weapon.range));
             painter.Stroke();
+        }
+    }
+
+    void DrawStormLandmarks(Painter2D painter)
+    {
+        if (!GameTimeManager.Instance || SaveTutorialSession.Active ||
+            DustStormEffect.StrengthAt(GameTimeManager.Instance.ElapsedSeconds) <= 0f) return;
+        // These are deliberate signals above the storm, not revealed vehicle bodies.
+        foreach (var part in player.GroundParts)
+        {
+            if (!part || !part.IsAvailable) continue;
+            painter.strokeColor = Amber;
+            painter.fillColor = new Color(Amber.r, Amber.g, Amber.b, .3f);
+            painter.lineWidth = 2f;
+            WarningArea(painter, part.transform.position, Vector2.up, .35f, 360f);
+        }
+        var manager = EnemyManager.Instance;
+        if (!manager) return;
+        float pulse = .55f + .45f * Mathf.Sin(GameTimeManager.Instance.ElapsedSeconds * 8f);
+        foreach (var enemy in manager.ActiveEnemies)
+        {
+            // Armed enemies are the current game's carriers (also marked on the minimap).
+            if (!enemy || !enemy.IsTargetable || enemy.weapon == null) continue;
+            painter.strokeColor = Amber;
+            painter.fillColor = new Color(Amber.r, Amber.g, Amber.b, pulse);
+            painter.lineWidth = 1.5f;
+            WarningArea(painter, enemy.transform.position, Vector2.up, .18f, 360f);
         }
     }
 
@@ -408,6 +475,9 @@ internal sealed class IngameUIBinder : MonoBehaviour
                 var bar = enemies[count];
                 Place(bar, enemy.transform.position + Vector3.up * .85f);
                 bar.Update(enemy, enemy.HealthFraction);
+                float time = GameTimeManager.Instance ? GameTimeManager.Instance.ElapsedSeconds : 0f;
+                bar.Root.style.opacity = SaveTutorialSession.Active ? 1f : 1f - DustStormEffect.OpacityAt(time,
+                    Vector2.Distance(DustStormEffect.VisibilityCenter(player.transform.position), enemy.transform.position));
                 count++;
             }
         }
@@ -450,8 +520,8 @@ internal sealed class IngameUIBinder : MonoBehaviour
                 Place(itemTag, nearby.transform.position + Vector3.up * .85f);
                 if (part && remaining <= 0)
                     message = player.QuickSwapEnabled
-                        ? "빠른 교체 E를 누른 채 슬롯을 가리킨 뒤 E를 떼세요"
-                        : "빠른 교체 꺼짐 Tab으로 교체";
+                        ? "빠른 교체 [E] 유지\n슬롯을 가리킨 뒤 [E]를 떼세요"
+                        : "빠른 교체 꺼짐\n[Tab] 조립창에서 교체하세요";
                 else if (!player.Layout.HasSwapTarget(nearby.Kind))
                     message = "호환 슬롯이 아직 열리지 않았습니다";
             }
@@ -469,9 +539,13 @@ internal sealed class IngameUIBinder : MonoBehaviour
             if (zone)
             {
                 bool offline = zone.CooldownRemaining > 0;
-                stationTag.style.backgroundColor = offline ? Panel : new Color(.18f, .48f, .35f);
-                stationTag.text = zone.Notice ?? (offline ? $"이동 준비 중 {Mathf.CeilToInt(zone.CooldownRemaining)}초"
-                    : (zone.IsInRange ? "" : "안쪽 원에 들어가서 ") + $"E 1초 고철 {zone.ScrapCost}");
+                bool inside = zone.IsInRange;
+                stationTag.EnableInClassList("repair-outside", !inside && !offline);
+                stationTag.EnableInClassList("repair-poor", inside && player.Scrap < zone.ScrapCost && !offline);
+                stationTag.EnableInClassList("repair-busy", zone.Progress > 0f);
+                stationTag.text = zone.Notice ?? (offline
+                    ? $"수리소 이동 준비 중\n{Mathf.CeilToInt(zone.CooldownRemaining)}초 후 재개"
+                    : $"{(zone.Progress > 0f ? "수리 중" : inside ? "수리소" : "안쪽 수리 영역으로 이동")}\n[E] 1초 유지 고철 {zone.ScrapCost}");
                 Place(stationTag, zone.transform.position + Vector3.up * 2.3f);
                 if (zone.Progress > 0)
                 {

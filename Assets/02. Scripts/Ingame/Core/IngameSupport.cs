@@ -6,15 +6,22 @@ using System.Collections.Generic;
 // Shared gameplay colors and viewport scaling. Screen structure and styling live in IngameUI.uxml.
 internal static class IngameUIStyle
 {
-    internal static readonly Color Ink = new Color32(31, 33, 36, 255);
-    internal static readonly Color Panel = new Color32(58, 65, 71, 255);
-    internal static readonly Color Raised = new Color32(89, 97, 106, 255);
-    internal static readonly Color Dark = new Color32(43, 48, 53, 255);
-    internal static readonly Color Text = new Color32(244, 241, 234, 255);
-    internal static readonly Color Muted = new Color32(201, 206, 211, 255);
-    internal static readonly Color Gold = new Color32(242, 194, 48, 255);
-    internal static readonly Color Teal = new Color32(47, 155, 148, 255);
-    internal static readonly Color Red = new Color32(224, 75, 58, 255);
+    internal static readonly Color Ink = new Color32(61, 57, 45, 255);
+    internal static readonly Color Panel = new Color32(46, 90, 82, 255);
+    internal static readonly Color Raised = new Color32(71, 117, 103, 255);
+    internal static readonly Color Dark = new Color32(33, 64, 59, 255);
+    internal static readonly Color Text = new Color32(244, 233, 198, 255);
+    internal static readonly Color Muted = new Color32(204, 222, 202, 255);
+    internal static readonly Color Gold = new Color32(255, 214, 45, 255);
+    internal static readonly Color Teal = new Color32(0, 195, 177, 255);
+    internal static readonly Color Red = new Color32(255, 151, 108, 255);
+
+    internal static void WeaponIcon(VisualElement slot, string name, Sprite sprite)
+    {
+        var icon = slot.Q(name);
+        if (icon == null) return;
+        icon.style.backgroundImage = sprite ? new StyleBackground(sprite) : new StyleBackground(StyleKeyword.None);
+    }
 
     internal static void Fit(VisualElement overlay, VisualElement card, float width, float height,
         float padding = 0f, float minScale = .01f)

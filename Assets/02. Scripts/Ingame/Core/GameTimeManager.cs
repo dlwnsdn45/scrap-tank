@@ -41,6 +41,7 @@ public class GameTimeManager : MonoBehaviour
             return;
         }
         Instance = this;
+        DustStormEffect.Attach(this);
     }
 
     void Update()

@@ -83,6 +83,16 @@ internal sealed class ProjectilePool
         shot.MineVisual.enabled = isMine;
         if (isMine)
         {
+            var sprite = IngameSpriteCatalog.DeployedMine;
+            if (sprite)
+            {
+                shot.MineVisual.sprite = sprite;
+                shot.MineVisual.transform.localRotation = Quaternion.identity;
+                // The former placeholder used a tiny scale. Size the authored mine in world units.
+                Vector2 size = sprite.bounds.size;
+                float scale = .85f / Mathf.Max(.01f, Mathf.Max(size.x, size.y));
+                shot.MineVisual.transform.localScale = Vector3.one * scale;
+            }
             shot.MineVisual.transform.position = new Vector3(origin.x, origin.y, -0.1f);
         }
         Draw(shot);
@@ -190,6 +200,9 @@ internal sealed class ProjectilePool
     {
         var visual = Object.Instantiate(prefab, parent, false);
         var mine = visual.GetComponentInChildren<SpriteRenderer>(true);
+        // Bullets and mines remain readable above the dust storm.
+        visual.sortingOrder = Mathf.Max(visual.sortingOrder, DustStormEffect.HazardOrder);
+        if (mine) mine.sortingOrder = Mathf.Max(mine.sortingOrder, DustStormEffect.HazardOrder);
         return new Shot { Visual = visual, MineVisual = mine };
     }
 

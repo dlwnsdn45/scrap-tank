@@ -125,19 +125,23 @@ internal sealed class AssemblyScreen
                 (IngameTutorial.CurrentStep == TutorialStep.AssemblyMove && item?.weapon != null));
             bool open = layout.IsOpenSlot(i);
             int unlock = layout.UnlockTime(i);
+            var icon = item?.weapon != null ? IngameSpriteCatalog.DropWeapon(item.weapon.kind)?.sprite : null;
             slots[i].text = !open ? $"{unlock / 60}:{unlock % 60:00}" : item?.weapon == null ? "+" :
-                WeaponCatalog.ShortName(item.weapon.kind) + (item.Hp <= 0 ? "\n꺼짐" : "");
-            slots[i].style.backgroundColor = !open ? Color.clear : item?.Hp <= 0 ? new Color(.45f, .3f, .25f) : IngameUIStyle.Raised;
-            slots[i].style.color = open ? Color.white : new Color(.35f, .35f, .35f);
+                icon ? "" : WeaponCatalog.ShortName(item.weapon.kind);
+            IngameUIStyle.WeaponIcon(slots[i], $"assembly-weapon-icon-{i}", icon);
+            slots[i].EnableInClassList("locked", !open);
+            slots[i].EnableInClassList("empty", open && item?.weapon == null);
+            slots[i].EnableInClassList("broken", item?.weapon != null && item.Hp <= 0);
+            slots[i].style.color = Text;
             bool highlight = i == selected || i == partner;
-            IngameUIStyle.Border(slots[i], i == hover && dragging ? Teal : highlight ? Gold : Ink, open ? highlight ? 4 : 2 : 0);
+            slots[i].EnableInClassList("selected", highlight || (i == hover && dragging));
             slots[i].tooltip = open ? $"{SideNames[i]} 클릭: 선택 / 드래그: 이동" : $"{unlock / 60}:{unlock % 60:00}에 열림";
         }
         bool occupied = mount?.weapon != null;
         title.text = occupied ? WeaponCatalog.NameOf(mount.weapon.kind) : layout.IsOpenSlot(selected) ? "빈 슬롯" : "잠긴 슬롯";
         side.text = SideNames[selected] + (partner >= 0 ? " 2칸 사용" : "");
         condition.text = occupied ? mount.Hp > 0 ? "작동 중" : "작동 중지" : "";
-        condition.style.color = occupied && mount.Hp <= 0 ? new Color(.72f, .28f, .18f) : Muted;
+        condition.style.color = occupied && mount.Hp <= 0 ? Red : Muted;
         healthFill.style.width = Length.Percent(occupied ? 100f * mount.Hp / mount.MaxHp : 0f);
         health.text = occupied ? $"체력 {mount.Hp} / {mount.MaxHp}" : layout.IsOpenSlot(selected) ? "부품을 장착할 수 있습니다" :
             $"{layout.UnlockTime(selected) / 60}:{layout.UnlockTime(selected) % 60:00}에 해금";
@@ -155,7 +159,7 @@ internal sealed class AssemblyScreen
         overlay.Q<Button>("assembly-close").SetEnabled(IngameTutorial.Allows(TutorialAction.AssemblyClose));
         if (pendingPart && (pendingPart != part || !pendingPart.IsInReach())) pendingPart = null;
         IngameUIStyle.Show(confirm, pendingPart);
-        footer.text = notice ?? "클릭: 선택 드래그: 칸 이동 Tab / Esc: 닫기";
+        footer.text = notice ?? "";
         pairing.text = PairingText();
         board.MarkDirtyRepaint();
     }
@@ -249,7 +253,7 @@ internal sealed class AssemblyScreen
         var first = player.Layout.MountAt(0);
         var second = player.Layout.MountAt(1);
         return first?.weapon != null && second?.weapon != null && first != second && first.weapon.kind == second.weapon.kind
-            ? $"전방 {WeaponCatalog.ShortName(first.weapon.kind)} 2기 배치" : "차체 배치";
+            ? $"전방 {WeaponCatalog.ShortName(first.weapon.kind)} 2기 배치" : "";
     }
 
     void DrawBoard(MeshGenerationContext context)
@@ -316,6 +320,7 @@ internal sealed class IngameHud
     readonly Label nextEvent, boostState;
     readonly Label[] slots = new Label[8];
     readonly VisualElement[] durability = new VisualElement[8];
+    readonly VisualElement[] durabilityTracks = new VisualElement[8];
     readonly Camera camera;
 
     internal IngameHud(VisualElement root, PlayerController player)
@@ -331,6 +336,7 @@ internal sealed class IngameHud
         {
             slots[i] = stage.Q<Label>($"hud-slot-{i}");
             durability[i] = stage.Q($"hud-durability-{i}");
+            durabilityTracks[i] = stage.Q($"hud-durability-track-{i}");
         }
         stage.Q<Button>("hud-pause").clicked += () =>
         {
@@ -361,7 +367,7 @@ internal sealed class IngameHud
         float progress = player.BoostReadyFraction;
         boostFill.style.width = Length.Percent(progress * 100);
         boostFill.style.backgroundColor = progress >= 1 ? Gold : Raised;
-        boostState.text = progress >= 1 ? "부스터  [Space]" : "부스터  충전 중";
+        boostState.text = progress >= 1 ? "부스터" : "충전 중";
         var encounter = BossEncounterController.Instance;
         int time = GameTimeManager.Instance ? (int)GameTimeManager.Instance.ElapsedSeconds : 0;
         nextEvent.text = encounter && encounter.Boss ? $"남은 시간 {Mathf.Max(0, (int)encounter.Deadline - time)}초" : "자동 사격 생존 중";
@@ -373,15 +379,27 @@ internal sealed class IngameHud
                     nextUnlock = Mathf.Min(nextUnlock, player.Layout.UnlockTime(i));
             if (nextUnlock != int.MaxValue) nextEvent.text = $"칸 열림 {nextUnlock - time}초 후";
         }
+        if (!SaveTutorialSession.Active && (!encounter || !encounter.Boss))
+        {
+            if (DustStormEffect.IsActive(time)) nextEvent.text = $"분진 폭풍 남음 {180 - time}초";
+        }
         for (int i = 0; i < slots.Length; i++)
         {
             var part = player.Layout.MountAt(i);
             bool open = player.Layout.IsOpenSlot(i), occupied = part?.weapon != null;
             int unlock = player.Layout.UnlockTime(i);
-            slots[i].text = !open ? $"{unlock / 60}:{unlock % 60:00}" : occupied ? WeaponCatalog.ShortName(part.weapon.kind) : "+";
-            slots[i].style.color = occupied && part.Hp <= 0 ? Red : open ? Text : Muted;
-            slots[i].style.backgroundColor = occupied ? Raised : Dark;
-            durability[i].style.width = Length.Percent(occupied ? Mathf.Clamp01((float)part.Hp / Mathf.Max(1, part.MaxHp)) * 90 : 0);
+            var icon = occupied ? IngameSpriteCatalog.DropWeapon(part.weapon.kind)?.sprite : null;
+            slots[i].text = !open ? $"{unlock / 60}:{unlock % 60:00}" : occupied ? icon ? "" : WeaponCatalog.ShortName(part.weapon.kind) : "";
+            IngameUIStyle.WeaponIcon(slots[i], $"hud-weapon-icon-{i}", icon);
+            slots[i].style.color = occupied && part.Hp <= 0 ? Red : open ? Ink : Muted;
+            slots[i].EnableInClassList("locked", !open);
+            slots[i].EnableInClassList("empty", open && !occupied);
+            slots[i].EnableInClassList("broken", occupied && part.Hp <= 0);
+            slots[i].tooltip = occupied ? WeaponCatalog.NameOf(part.weapon.kind) + (part.Hp <= 0 ? " 파손" : "") : open ? "빈 슬롯" : $"{unlock / 60}:{unlock % 60:00} 해금";
+            float condition = occupied ? Mathf.Clamp01((float)part.Hp / Mathf.Max(1, part.MaxHp)) : 0f;
+            Show(durabilityTracks[i], open && occupied);
+            durability[i].style.width = Length.Percent(condition * 100f);
+            durability[i].style.backgroundColor = condition <= .25f ? Red : condition <= .5f ? Gold : new Color32(164, 229, 210, 255);
         }
         minimap.MarkDirtyRepaint();
     }
@@ -411,7 +429,8 @@ internal sealed class IngameHud
             p.BeginPath(); p.MoveTo(min); p.LineTo(new Vector2(max.x, min.y));
             p.LineTo(max); p.LineTo(new Vector2(min.x, max.y)); p.ClosePath(); p.Stroke();
         }
-        foreach (var zone in RepairZone.ActiveZones) if (zone) Dot(zone.transform.position, Teal, 3);
+        foreach (var zone in RepairZone.ActiveZones)
+            if (zone && zone.AvailableInSession) Dot(zone.transform.position, Teal, 3);
         var enemies = EnemyManager.Instance;
         if (enemies) foreach (var enemy in enemies.ActiveEnemies)
             if (enemy && enemy.weapon != null) Dot(enemy.transform.position, Gold, 2);
@@ -451,13 +470,13 @@ internal sealed class PauseScreen
         var volume = overlay.Q<Slider>("settings-volume");
         var volumeValue = overlay.Q<Label>("settings-volume-value");
         volume.SetValueWithoutNotify(AudioListener.volume);
-        volumeValue.text = $"{AudioListener.volume:P0}";
-        volume.RegisterValueChangedCallback(e => { AudioListener.volume = e.newValue; volumeValue.text = $"{e.newValue:P0}"; });
+        volumeValue.text = $"{Mathf.RoundToInt(AudioListener.volume * 100)}%";
+        volume.RegisterValueChangedCallback(e => { AudioListener.volume = e.newValue; volumeValue.text = $"{Mathf.RoundToInt(e.newValue * 100)}%"; });
         var shake = overlay.Q<Slider>("settings-shake");
         var shakeValue = overlay.Q<Label>("settings-shake-value");
         shake.SetValueWithoutNotify(IngamePreferences.Shake);
-        shakeValue.text = $"{IngamePreferences.Shake:P0}";
-        shake.RegisterValueChangedCallback(e => { IngamePreferences.SetShake(e.newValue); shakeValue.text = $"{e.newValue:P0}"; });
+        shakeValue.text = $"{Mathf.RoundToInt(IngamePreferences.Shake * 100)}%";
+        shake.RegisterValueChangedCallback(e => { IngamePreferences.SetShake(e.newValue); shakeValue.text = $"{Mathf.RoundToInt(e.newValue * 100)}%"; });
         var lowFlash = overlay.Q<Toggle>("settings-low-flash");
         lowFlash.SetValueWithoutNotify(IngamePreferences.LowFlash);
         lowFlash.RegisterValueChangedCallback(e => IngamePreferences.SetLowFlash(e.newValue));
@@ -592,8 +611,8 @@ internal sealed class ResultScreen
         if (summary == null || shown == summary) return;
         shown = summary;
         bool victory = summary.Result == BossEncounterController.EncounterResult.Victory;
-        title.text = victory ? "승리" : "패배";
-        title.style.color = victory ? Gold : IngameUIStyle.Red;
+        title.text = victory ? "승리!" : "패배";
+        title.style.color = victory ? Text : IngameUIStyle.Red;
         description.text = summary.Description;
         int seconds = Mathf.FloorToInt(summary.ElapsedSeconds);
         elapsed.text = $"{seconds / 60}:{seconds % 60:00}";
@@ -607,6 +626,8 @@ internal sealed class ResultScreen
                 ? summary.Slots[i].Broken ? new Color(.44f, .33f, .29f) : new Color(.55f, .59f, .61f)
                 : new Color(.24f, .27f, .28f);
             mounts[i].tooltip = occupied ? WeaponCatalog.NameOf(summary.Slots[i].Kind) + (summary.Slots[i].Broken ? " 파손" : "") : "빈 슬롯";
+            var icon = occupied ? IngameSpriteCatalog.DropWeapon(summary.Slots[i].Kind)?.sprite : null;
+            mounts[i].style.backgroundImage = icon ? new StyleBackground(icon) : new StyleBackground(StyleKeyword.None);
         }
         overlay.style.display = DisplayStyle.Flex;
         overlay.BringToFront();

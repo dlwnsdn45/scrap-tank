@@ -21,13 +21,19 @@ public class Enemy : CombatTarget
     [SerializeField] ParticleSystem movementDust;
     Vector2 previousPosition;
     [SerializeField] SpriteRenderer weaponVisual;
+    Vector3 weaponVisualScale = Vector3.one;
+
+    void Awake()
+    {
+        if (weaponVisual) weaponVisualScale = weaponVisual.transform.localScale;
+    }
 
     internal void RefreshWeaponVisual()
     {
         var art = weapon != null ? IngameSpriteCatalog.Weapon(weapon.kind) : null;
         if (weaponVisual) weaponVisual.enabled = art != null;
         if (art == null) return;
-        art.Apply(weaponVisual);
+        art.Apply(weaponVisual, weaponVisualScale);
     }
 
     protected override void OnEnable()

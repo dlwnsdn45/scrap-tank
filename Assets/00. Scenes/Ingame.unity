@@ -3243,6 +3243,8 @@ MonoBehaviour:
   speed: 10
   turnSpeed: 720
   maxHp: 100
+  hitFlashDuration: 0.1
+  hitStopDuration: 0.06
   rb: {fileID: 1052045976}
   boostMultiplier: 3
   boostDuration: 0.3
@@ -3782,7 +3784,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.5
+  m_Radius: 0.6
 --- !u!58 &1225311618
 CircleCollider2D:
   m_ObjectHideFlags: 0
@@ -3818,7 +3820,7 @@ CircleCollider2D:
   m_CompositeOperation: 0
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: 0}
-  m_Radius: 0.6666667
+  m_Radius: 1
 --- !u!1 &1226350277
 GameObject:
   m_ObjectHideFlags: 0

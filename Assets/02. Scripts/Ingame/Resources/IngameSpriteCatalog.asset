@@ -12,6 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 91c8ed4d5cdf4846ab7755cb9eefd693, type: 3}
   m_Name: IngameSpriteCatalog
   m_EditorClassIdentifier: Assembly-CSharp::IngameSpriteCatalog
+  repairArea: {fileID: 21300000, guid: 2e136e1a9a0ef6d4e9bfe4963e383a89, type: 3}
+  repairIcon: {fileID: 2886614219188400456, guid: ea6e815dee4fcbf449f59c953ca5c9b9, type: 3}
+  deployedMine: {fileID: 21300000, guid: e39afb4f0101d744da43bac12e2ac255, type: 3}
   gun:
     sprite: {fileID: 21300000, guid: 6b137cdee1fbe214190811dd6c6bd956, type: 3}
     angle: 180
@@ -27,6 +30,17 @@ MonoBehaviour:
   drill:
     sprite: {fileID: 21300000, guid: 7f514bf60b83f4b41ba25cf746180ca9, type: 3}
     angle: 180
+  mine:
+    sprite: {fileID: 21300000, guid: 2a1320ad8d7f47369cd5c3650a7fffb1, type: 3}
+    angle: 0
+    worldSize: 1.1
+  emp:
+    sprite: {fileID: 21300000, guid: 3fd737559e1636d4aa823a9366bfaa2e, type: 3}
+    angle: 180
+  harpoon:
+    sprite: {fileID: 21300000, guid: a55d48d0bbff44ed86d9d8f9e5d3c723, type: 3}
+    angle: 0
+    worldSize: 1.6
   boss:
     sprite: {fileID: 21300000, guid: aa39921b4b61ba94facc01b27c6e06df, type: 3}
     angle: 0
@@ -41,3 +55,12 @@ MonoBehaviour:
     angle: 0
   - sprite: {fileID: 21300000, guid: af2e902e8978e5e42b24dc4091d82d5b, type: 3}
     angle: 0
+  - sprite: {fileID: 21300000, guid: baa0b27c7f4c4a57804daf8151883e1a, type: 3}
+    angle: 0
+    worldSize: 1.6
+  - sprite: {fileID: 21300000, guid: 84fd23532b334de69c87df038705bac3, type: 3}
+    angle: 0
+    worldSize: 1.6
+  - sprite: {fileID: 21300000, guid: 6737f80ba69e4db3b8dd911b80c92956, type: 3}
+    angle: 0
+    worldSize: 1.6

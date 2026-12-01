@@ -229,6 +229,7 @@ public class PlayerController : MonoBehaviour, IDamageable
         if (station) hp = Mathf.Max(1, maxHp - 35);
     }
     internal void TrackPart(LootPickup part) => parts.Add(part);
+    internal IEnumerable<LootPickup> GroundParts => parts;
     internal void ForgetPart(LootPickup part) => parts.Remove(part);
     internal LootPickup GetPickupPrefab(bool isWeapon) => isWeapon ? weaponPickupPrefab : scrapPickupPrefab;
     internal bool Overlaps(Collider2D trigger)

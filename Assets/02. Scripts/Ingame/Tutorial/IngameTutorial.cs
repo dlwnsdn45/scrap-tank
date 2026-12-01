@@ -113,6 +113,7 @@ internal sealed class IngameTutorial : IDisposable
         }
         if (stepSatisfied) value = 1;
         guideFill.style.width = stripFill.style.width = Length.Percent(Mathf.Clamp01(value) * 100);
+        IngameUIStyle.Show(guideFill.parent, !TutorialRules.IsUiPractice(CurrentStep) && !TutorialRules.NeedsConfirmation(CurrentStep));
         // Leave time to read each lesson and see its result before automatic advance.
         if (stepSatisfied && Time.unscaledTime - enteredAt >= 3f && Time.unscaledTime - satisfiedAt >= 1.25f)
             Advance();
@@ -476,30 +477,19 @@ internal sealed class IngameTutorial : IDisposable
             Vector2 max = root.WorldToLocal(focusTarget.worldBound.max) / uiScale;
             highlight = Rect.MinMaxRect(min.x - 5, min.y - 5, max.x + 5, max.y + 5);
         }
-        IngameUIStyle.Show(focus, highlight.HasValue);
-        IngameUIStyle.Show(dim, highlight.HasValue && CurrentStep is not (TutorialStep.Pickup or TutorialStep.StationRepair));
+        // Lesson input gates remain active without covering the UI in rectangular overlays.
+        IngameUIStyle.Show(focus, false);
+        IngameUIStyle.Show(dim, false);
         if (highlight.HasValue)
         {
-            Rect r = highlight.Value;
-            float left = Mathf.Clamp(r.xMin, 0, w), right = Mathf.Clamp(r.xMax, left, w);
-            float top = Mathf.Clamp(r.yMin, 0, h), bottom = Mathf.Clamp(r.yMax, top, h);
-            SetDimPanel(dimPanels[0], 0, 0, w, top);
-            SetDimPanel(dimPanels[1], 0, bottom, w, h - bottom);
-            SetDimPanel(dimPanels[2], 0, top, left, bottom - top);
-            SetDimPanel(dimPanels[3], right, top, w - right, bottom - top);
-            focus.style.left = r.x; focus.style.top = r.y; focus.style.width = r.width; focus.style.height = r.height;
-            focus.style.opacity = .65f + .35f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3));
-            float x = r.xMax + 14;
-            if (x + 340 > w - 12) x = r.xMin - 354;
-            if (x < 12) x = Mathf.Clamp(r.center.x - 170, 12, Mathf.Max(12, w - 352));
-            guide.style.left = x;
-            float y = Mathf.Clamp(r.center.y - guideHeight * .5f, 92, Mathf.Max(92, h - guideHeight - 12));
-            // The front slots stay exposed while the coach uses the board's spare lower-left area.
-            if (r.width > w * .45f) { guide.style.left = r.xMin + 12; y = Mathf.Max(92, h - guideHeight - 30); }
-            guide.style.top = y;
+            Rect placement = FindGuideRect(new Vector2(w, h), highlight.Value, guideHeight);
+            guide.style.width = placement.width;
+            guide.style.left = placement.x;
+            guide.style.top = placement.y;
         }
         else
         {
+            guide.style.width = 340;
             guide.style.left = 16; guide.style.top = 100;
         }
         IngameUIStyle.Show(marker, markerTarget && !player.AssemblyOpen && !player.PauseOpen);
@@ -511,10 +501,27 @@ internal sealed class IngameTutorial : IDisposable
         }
     }
 
-    static void SetDimPanel(VisualElement panel, float x, float y, float width, float height)
+    internal static Rect FindGuideRect(Vector2 viewport, Rect target, float height)
     {
-        panel.style.left = x; panel.style.top = y;
-        panel.style.width = width; panel.style.height = height;
+        const float edge = 12f, gap = 14f, preferredWidth = 340f, minWidth = 220f;
+        float leftSpace = target.xMin - gap - edge;
+        float rightSpace = viewport.x - target.xMax - gap - edge;
+        float y = Mathf.Clamp(target.center.y - height * .5f, edge, Mathf.Max(edge, viewport.y - height - edge));
+        if (leftSpace >= minWidth || rightSpace >= minWidth)
+        {
+            bool right = rightSpace >= preferredWidth || rightSpace >= leftSpace;
+            float width = Mathf.Min(preferredWidth, right ? rightSpace : leftSpace);
+            float x = right ? target.xMax + gap : target.xMin - gap - width;
+            return new Rect(x, y, width, height);
+        }
+        float guideWidth = Mathf.Min(preferredWidth, viewport.x - edge * 2f);
+        float centeredX = Mathf.Clamp(target.center.x - guideWidth * .5f, edge, Mathf.Max(edge, viewport.x - guideWidth - edge));
+        // Wide targets use vertical space; never force the card inside a wide button.
+        if (viewport.y - target.yMax - gap - edge >= height)
+            return new Rect(centeredX, target.yMax + gap, guideWidth, height);
+        if (target.yMin - gap - edge >= height)
+            return new Rect(centeredX, target.yMin - gap - height, guideWidth, height);
+        return new Rect(edge, Mathf.Max(edge, viewport.y - height - edge), guideWidth, height);
     }
 
     public void Dispose()

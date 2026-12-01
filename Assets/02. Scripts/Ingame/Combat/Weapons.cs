@@ -176,6 +176,7 @@ internal sealed class WeaponLayout
     }
     readonly Transform owner;
     readonly SpriteRenderer[] visuals;
+    readonly Vector3[] visualScales;
     readonly Sprite fallbackSprite;
     internal void Tick(EnemyManager enemies)
     {
@@ -190,9 +191,14 @@ internal sealed class WeaponLayout
     {
         this.owner = owner;
         visuals = slotVisuals;
+        visualScales = new Vector3[visuals.Length];
         fallbackSprite = visuals[0].sprite;
         positions = new Vector2[visuals.Length];
-        for (int i = 0; i < positions.Length; i++) positions[i] = owner.InverseTransformPoint(visuals[i].transform.position);
+        for (int i = 0; i < positions.Length; i++)
+        {
+            positions[i] = owner.InverseTransformPoint(visuals[i].transform.position);
+            visualScales[i] = visuals[i].transform.localScale;
+        }
         int count = Mathf.Min(configured?.Length ?? 0, visuals.Length);
         Mounts = new WeaponMount[visuals.Length];
         if (count > 0) Array.Copy(configured, Mounts, count);
@@ -402,6 +408,8 @@ internal sealed class WeaponLayout
         renderer.name = mount.weapon.kind + " Mount";
         renderer.transform.localPosition = new Vector3(mount.localMuzzle.x, mount.localMuzzle.y, -0.15f);
         renderer.sprite = art?.sprite ? art.sprite : fallbackSprite;
+        if (art != null) art.ApplyScale(renderer, visualScales[index]);
+        else renderer.transform.localScale = visualScales[index];
         renderer.transform.localRotation = Quaternion.Euler(0, 0, mount.localAngle + (art?.angle ?? 0f));
         renderer.color = mount.Hp > 0 ? Color.white : Color.gray;
         renderer.enabled = true;
