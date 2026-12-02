@@ -617,7 +617,9 @@ public class PlayerController : MonoBehaviour, IDamageable
     {
         if (dmg <= 0 || hp <= 0 || encounterFinished || SaveTutorialSession.Active) return;
         DamageVersion++;
+        int previousHp = hp;
         hp = Mathf.Max(0, hp - weaponLayout.AbsorbDamage(dmg, source));
+        IngameDamageNumbers.Report(transform.position, previousHp - hp, true);
         PlayVehicleSound(hp <= 0 ? 4 : 3);
         if (cameraFollow) cameraFollow.Shake();
         if (bodyVisual && hitFlashMaterial && hitFlashDuration > 0f)

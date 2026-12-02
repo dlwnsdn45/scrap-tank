@@ -85,6 +85,7 @@ public class Enemy : CombatTarget
     public override void TakeDamage(int dmg)
     {
         if (hp <= 0 || dmg <= 0) return;
+        IngameDamageNumbers.Report(transform.position, Mathf.Min(hp, dmg));
         hp -= dmg;
         if (hp > 0 && EnemyManager.Instance) EnemyManager.Instance.EnemyHitSound(transform.position);
         if (hp <= 0) EnemyManager.Instance.Kill(this);

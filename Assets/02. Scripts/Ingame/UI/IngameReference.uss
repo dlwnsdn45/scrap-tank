@@ -93,3 +93,63 @@
 #hud #station-tag { background-image: url('project://database/Assets/01.Resources/Sprite/UI/%EC%A0%84%ED%88%AC/%EC%88%98%EB%A6%AC%EC%95%88%EB%82%B4%EC%B0%BD.png?fileID=2800000&guid=ef8644f1b8ab8f64998649354ba1072d&type=3'); }
 
 #hud #station-tag { -unity-slice-left: 32; -unity-slice-right: 32; -unity-slice-top: 24; -unity-slice-bottom: 24; -unity-slice-scale: 1px; }
+
+/* These textures have no importer borders. Explicit slices preserve their corners at UI size. */
+#hud #assembly-install, #hud #assembly-accept, #hud #assembly-cancel {
+    -unity-slice-left: 36; -unity-slice-right: 36;
+    -unity-slice-top: 32; -unity-slice-bottom: 32; -unity-slice-scale: 0.5px;
+}
+#hud .assembly-weapon-slot {
+    -unity-slice-left: 40; -unity-slice-right: 40;
+    -unity-slice-top: 40; -unity-slice-bottom: 40; -unity-slice-scale: 0.54px;
+}
+#hud #assembly-info, #hud #assembly-row-health, #hud #assembly-row-damage,
+#hud #assembly-row-interval, #hud #assembly-row-range {
+    -unity-slice-left: 32; -unity-slice-right: 32;
+    -unity-slice-top: 28; -unity-slice-bottom: 28; -unity-slice-scale: 0.55px;
+}
+#hud #result-background-defeat { display: none; }
+#hud #run-result.defeat #result-background-victory { display: none; }
+#hud #run-result.defeat #result-background-defeat { display: flex; }
+#hud #result-records, #hud #result-reward, #hud .result-record-row, #hud .result-record-value,
+#hud #result-title, #hud #result-retry {
+    -unity-slice-left: 32; -unity-slice-right: 32;
+    -unity-slice-top: 28; -unity-slice-bottom: 28; -unity-slice-scale: 0.5px;
+}
+
+/* Settings: five rows, slider fill and stateful switches. */
+#hud #settings-panel, #hud #settings-heading, #hud .settings-row {
+    -unity-slice-left: 32; -unity-slice-right: 32;
+    -unity-slice-top: 24; -unity-slice-bottom: 24; -unity-slice-scale: 0.65px;
+}
+#hud #settings-panel .settings-slider-fill {
+    position: absolute; left: 3px; top: 2px; bottom: 2px; border-radius: 3px;
+    background-color: rgb(164, 229, 210); -unity-background-scale-mode: stretch-to-fill;
+}
+#hud #settings-panel .unity-base-slider__tracker {
+    height: 8px; margin-top: -4px;
+    overflow: hidden; border-radius: 4px;
+    -unity-slice-left: 8; -unity-slice-right: 8; -unity-slice-top: 4; -unity-slice-bottom: 4; -unity-slice-scale: 0.5px;
+}
+#hud #settings-panel .unity-base-slider__dragger { width: 24px; height: 28px; margin-top: -14px; }
+#hud #settings-panel .settings-switch .unity-base-field__label,
+#hud #settings-panel .settings-switch .unity-toggle__checkmark { display: none; }
+#hud #settings-panel .settings-switch .unity-base-field__input {
+    width: 80px; min-width: 80px; height: 40px; min-height: 40px;
+    margin: 0; padding: 0; flex-shrink: 0; background-color: transparent;
+    border-width: 0; overflow: visible; -unity-background-scale-mode: scale-to-fit;
+}
+#hud .combat-damage-number {
+    position: absolute; width: 72px; height: 32px; margin-left: -36px; margin-top: -16px;
+    padding: 0; font-size: 22px; -unity-font-style: bold; -unity-text-align: middle-center;
+    -unity-text-outline-color: rgb(61, 57, 45); -unity-text-outline-width: 1px;
+}
+#hud #settings-panel .settings-switch .unity-base-field__input { background-image: url('project://database/Assets/01.Resources/Sprite/UI/%EC%84%A4%EC%A0%95/%EC%8A%A4%EC%9C%84%EC%B9%98_%EA%BA%BC%EC%A7%90_%EA%B8%B0%EB%B3%B8.png?fileID=2800000&guid=65b143a2ddaa2cd42bb5d973981a4c29&type=3'); }
+#hud #settings-panel .settings-switch:checked .unity-base-field__input { background-image: url('project://database/Assets/01.Resources/Sprite/UI/%EC%84%A4%EC%A0%95/%EC%8A%A4%EC%9C%84%EC%B9%98_%EC%BC%9C%EC%A7%90_%EA%B8%B0%EB%B3%B8.png?fileID=2800000&guid=d6056c07b43ced24eb5ac535215e899a&type=3'); }
+#hud #settings-panel .settings-switch:hover .unity-base-field__input { background-image: url('project://database/Assets/01.Resources/Sprite/UI/%EC%84%A4%EC%A0%95/%EC%8A%A4%EC%9C%84%EC%B9%98_%EA%BA%BC%EC%A7%90_%EB%A7%88%EC%9A%B0%EC%8A%A4%EC%98%AC%EB%A6%BC.png?fileID=2800000&guid=974bf533c94f38549b452c42c082c5ad&type=3'); }
+#hud #settings-panel .settings-switch:checked:hover .unity-base-field__input { background-image: url('project://database/Assets/01.Resources/Sprite/UI/%EC%84%A4%EC%A0%95/%EC%8A%A4%EC%9C%84%EC%B9%98_%EC%BC%9C%EC%A7%90_%EB%A7%88%EC%9A%B0%EC%8A%A4%EC%98%AC%EB%A6%BC.png?fileID=2800000&guid=fcb0c0002298f344e8d8531e5a80c261&type=3'); }
+#hud #settings-panel .settings-switch:active .unity-base-field__input { background-image: url('project://database/Assets/01.Resources/Sprite/UI/%EC%84%A4%EC%A0%95/%EC%8A%A4%EC%9C%84%EC%B9%98_%EA%BA%BC%EC%A7%90_%EB%88%84%EB%A6%84.png?fileID=2800000&guid=c6dfa6bb9137c3c428771ddfa72675c6&type=3'); }
+#hud #settings-panel .settings-switch:checked:active .unity-base-field__input { background-image: url('project://database/Assets/01.Resources/Sprite/UI/%EC%84%A4%EC%A0%95/%EC%8A%A4%EC%9C%84%EC%B9%98_%EC%BC%9C%EC%A7%90_%EB%88%84%EB%A6%84.png?fileID=2800000&guid=6eb23aa47bc732846969240c59e814e0&type=3'); }
+#hud #settings-panel .settings-switch:disabled .unity-base-field__input { background-image: url('project://database/Assets/01.Resources/Sprite/UI/%EC%84%A4%EC%A0%95/%EC%8A%A4%EC%9C%84%EC%B9%98_%EA%BA%BC%EC%A7%90_%EB%B9%84%ED%99%9C%EC%84%B1.png?fileID=2800000&guid=ec43800ce81062d41b34a5b7aa649227&type=3'); }
+#hud #settings-panel .settings-switch:checked:disabled .unity-base-field__input { background-image: url('project://database/Assets/01.Resources/Sprite/UI/%EC%84%A4%EC%A0%95/%EC%8A%A4%EC%9C%84%EC%B9%98_%EC%BC%9C%EC%A7%90_%EB%B9%84%ED%99%9C%EC%84%B1.png?fileID=2800000&guid=389be921ad520ad4083e6511d168f273&type=3'); }
+#hud #settings-panel .settings-slider-fill { background-image: url('project://database/Assets/01.Resources/Sprite/UI/%EC%84%A4%EC%A0%95/%EC%8A%AC%EB%9D%BC%EC%9D%B4%EB%8D%94%EC%B1%84%EC%9B%80_%EA%B8%B0%EB%B3%B8.png?fileID=2800000&guid=1f06e7b66a5e1af40ba6cb0f662049f2&type=3'); }

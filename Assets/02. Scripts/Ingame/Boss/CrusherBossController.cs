@@ -403,6 +403,7 @@ public sealed class CrusherBossController : CombatTarget
             PlaySound(9);
             damage = Mathf.CeilToInt(damage * weakPointMultiplier);
         }
+        IngameDamageNumbers.Report(transform.position, Mathf.Min(hp, damage));
         hp = Mathf.Max(0, hp - damage);
         if (hp == 0) { EnterState(BossState.Dead); return; }
         if (!PhaseTwo && hp <= maxHp * 0.5f)

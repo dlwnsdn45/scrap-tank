@@ -56,8 +56,36 @@ internal static class IngamePreferences
     const string Prefix = "Ingame.UI.";
     internal static float Shake => PlayerPrefs.GetFloat(Prefix + "Shake", 1);
     internal static bool LowFlash => PlayerPrefs.GetInt(Prefix + "LowFlash", 0) != 0;
+    internal static float Volume => PlayerPrefs.GetFloat(Prefix + "Volume", AudioListener.volume);
+    internal static bool HitStop => PlayerPrefs.GetInt(Prefix + "HitStop", 1) != 0;
+    internal static bool DamageNumbers => PlayerPrefs.GetInt(Prefix + "DamageNumbers", 0) != 0;
+    internal static void SetVolume(float value) { AudioListener.volume = Mathf.Clamp01(value); PlayerPrefs.SetFloat(Prefix + "Volume", AudioListener.volume); PlayerPrefs.Save(); }
+    internal static void SetHitStop(bool value) { PlayerPrefs.SetInt(Prefix + "HitStop", value ? 1 : 0); PlayerPrefs.Save(); }
+    internal static void SetDamageNumbers(bool value) { PlayerPrefs.SetInt(Prefix + "DamageNumbers", value ? 1 : 0); PlayerPrefs.Save(); }
     internal static void SetShake(float value) { PlayerPrefs.SetFloat(Prefix + "Shake", value); PlayerPrefs.Save(); }
     internal static void SetLowFlash(bool value) { PlayerPrefs.SetInt(Prefix + "LowFlash", value ? 1 : 0); PlayerPrefs.Save(); }
+}
+
+internal static class IngameDamageNumbers
+{
+    internal readonly struct Entry
+    {
+        internal readonly Vector3 Position;
+        internal readonly int Damage;
+        internal readonly float Time;
+        internal readonly bool Player;
+        internal Entry(Vector3 position, int damage, bool player)
+        { Position = position; Damage = damage; Player = player; Time = UnityEngine.Time.time; }
+    }
+    internal static readonly List<Entry> Active = new();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void Reset() => Active.Clear();
+    internal static void Report(Vector3 position, int damage, bool player = false)
+    {
+        if (!IngamePreferences.DamageNumbers || damage <= 0) return;
+        if (Active.Count >= 48) Active.RemoveAt(0);
+        Active.Add(new Entry(position, damage, player));
+    }
 }
 
 internal static class IngameAudio

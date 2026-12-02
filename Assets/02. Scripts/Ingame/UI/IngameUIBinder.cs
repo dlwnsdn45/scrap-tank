@@ -35,6 +35,7 @@ internal sealed class IngameUIBinder : MonoBehaviour
     Label bossName, bossNotice, exitHint;
     HealthBar[] weapons;
     readonly List<HealthBar> enemies = new();
+    readonly List<Label> damageNumbers = new();
     static readonly string[] SlotLabels = { "앞1", "앞2", "오1", "오2", "뒤2", "뒤1", "왼2", "왼1" };
     uint damageVersion;
     float flashAt = float.NegativeInfinity;
@@ -61,6 +62,8 @@ internal sealed class IngameUIBinder : MonoBehaviour
         flash = root.Q("damage-flash");
         assembly = root.Q("assembly");
         world = root.Q("world-bars");
+        damageNumbers.Clear();
+        IngameDamageNumbers.Active.Clear();
         attackWarnings = world.Q("attack-warnings");
         attackWarnings.generateVisualContent += DrawAttackWarnings;
         BindBossHud();
@@ -266,6 +269,7 @@ internal sealed class IngameUIBinder : MonoBehaviour
         hudPresentation.Refresh();
         core.Update(player, player.Hp / (float)Mathf.Max(1, player.MaxHp));
         DrawWorld();
+        DrawDamageNumbers();
         DrawBossHud();
         UpdateAttackWarnings();
         DrawInteraction();
@@ -496,6 +500,32 @@ internal sealed class IngameUIBinder : MonoBehaviour
             Place(bar, visual.position + (visual.position - player.transform.position).normalized * .38f);
             bar.Update(mount, (float)mount.Hp / mount.MaxHp);
         }
+    }
+
+    void DrawDamageNumbers()
+    {
+        var entries = IngameDamageNumbers.Active;
+        if (!IngamePreferences.DamageNumbers || !player.IsAlive) entries.Clear();
+        entries.RemoveAll(entry => Time.time - entry.Time > .7f || Time.time < entry.Time);
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (i == damageNumbers.Count)
+            {
+                var label = new Label { pickingMode = PickingMode.Ignore };
+                label.AddToClassList("combat-damage-number");
+                world.Add(label);
+                damageNumbers.Add(label);
+            }
+            var entry = entries[i];
+            var number = damageNumbers[i];
+            float age = Time.time - entry.Time;
+            number.text = entry.Damage.ToString();
+            number.style.color = entry.Player ? IngameUIStyle.Red : IngameUIStyle.Gold;
+            number.style.opacity = Mathf.Clamp01((.7f - age) / .25f);
+            Place(number, entry.Position + Vector3.up * (.6f + age));
+        }
+        for (int i = entries.Count; i < damageNumbers.Count; i++)
+            damageNumbers[i].style.display = DisplayStyle.None;
     }
 
     void Place(HealthBar bar, Vector3 position) => Place(bar.Root, position);

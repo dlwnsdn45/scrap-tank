@@ -8,8 +8,8 @@ internal sealed class AssemblyScreen
 {
     static readonly Vector2[] SlotPositions =
     {
-        new(240, 60), new(306, 60), new(374, 140), new(374, 222),
-        new(306, 304), new(240, 304), new(174, 222), new(174, 140)
+        new(250, 58), new(380, 58), new(488, 234), new(488, 352),
+        new(380, 450), new(250, 450), new(144, 352), new(144, 234)
     };
     static readonly string[] SideNames = { "전방 왼쪽", "전방 오른쪽", "오른쪽 앞", "오른쪽 뒤", "후방 오른쪽", "후방 왼쪽", "왼쪽 뒤", "왼쪽 앞" };
     readonly PlayerController player;
@@ -48,6 +48,8 @@ internal sealed class AssemblyScreen
         install = overlay.Q<Button>("assembly-install");
         dismantle = overlay.Q<Button>("assembly-dismantle");
         overlay.Q<Button>("assembly-close").clicked += close;
+        overlay.Q<Button>("assembly-back").clicked += close;
+        overlay.Q<Button>("assembly-upgrade").SetEnabled(false);
         overlay.RegisterCallback<GeometryChangedEvent>(_ => Resize());
         board.generateVisualContent += DrawBoard;
         for (int i = 0; i < slots.Length; i++)
@@ -100,7 +102,7 @@ internal sealed class AssemblyScreen
         }
     }
 
-    void Resize() => IngameUIStyle.Fit(overlay, panel, 960, 540, 24, .1f);
+    void Resize() => IngameUIStyle.Fit(overlay, panel, 1108, 620);
 
     void Select(int slot)
     {
@@ -115,18 +117,20 @@ internal sealed class AssemblyScreen
     {
         if (overlay.panel == null || !player || player.Layout == null) return;
         var layout = player.Layout;
-        scrap.text = $"고철 {player.Scrap}";
+        scrap.text = player.Scrap.ToString();
+        int equipped = 0;
         var mount = layout.MountAt(selected);
         int partner = mount?.weapon != null ? WeaponLayout.Partner(mount.weapon.kind, selected) : -1;
         for (int i = 0; i < slots.Length; i++)
         {
             var item = layout.MountAt(i);
+            if (item?.weapon != null) equipped++;
             slots[i].SetEnabled(!SaveTutorialSession.Active ||
                 (IngameTutorial.CurrentStep == TutorialStep.AssemblyMove && item?.weapon != null));
             bool open = layout.IsOpenSlot(i);
             int unlock = layout.UnlockTime(i);
             var icon = item?.weapon != null ? IngameSpriteCatalog.DropWeapon(item.weapon.kind)?.sprite : null;
-            slots[i].text = !open ? $"{unlock / 60}:{unlock % 60:00}" : item?.weapon == null ? "+" :
+            slots[i].text = !open ? $"{unlock / 60}:{unlock % 60:00} 해금" : item?.weapon == null ? "+" :
                 icon ? "" : WeaponCatalog.ShortName(item.weapon.kind);
             IngameUIStyle.WeaponIcon(slots[i], $"assembly-weapon-icon-{i}", icon);
             slots[i].EnableInClassList("locked", !open);
@@ -135,17 +139,24 @@ internal sealed class AssemblyScreen
             slots[i].style.color = Text;
             bool highlight = i == selected || i == partner;
             slots[i].EnableInClassList("selected", highlight || (i == hover && dragging));
+            var slotLabel = overlay.Q<Label>($"assembly-slot-label-{i}");
+            slotLabel.style.color = i == selected ? Gold : Muted;
             slots[i].tooltip = open ? $"{SideNames[i]} 클릭: 선택 / 드래그: 이동" : $"{unlock / 60}:{unlock % 60:00}에 열림";
         }
         bool occupied = mount?.weapon != null;
+        overlay.Q<Label>("assembly-count").text = $"{equipped} / 8 장착";
+        IngameUIStyle.WeaponIcon(overlay, "assembly-detail-icon",
+            occupied ? IngameSpriteCatalog.DropWeapon(mount.weapon.kind)?.sprite : null);
+        overlay.Q<Label>("assembly-description").text = occupied ? Description(mount.weapon.kind) :
+            layout.IsOpenSlot(selected) ? "주변 부품을 선택해 장착하세요" : "전투 시간이 지나면 해금됩니다";
         title.text = occupied ? WeaponCatalog.NameOf(mount.weapon.kind) : layout.IsOpenSlot(selected) ? "빈 슬롯" : "잠긴 슬롯";
         side.text = SideNames[selected] + (partner >= 0 ? " 2칸 사용" : "");
         condition.text = occupied ? mount.Hp > 0 ? "작동 중" : "작동 중지" : "";
         condition.style.color = occupied && mount.Hp <= 0 ? Red : Muted;
         healthFill.style.width = Length.Percent(occupied ? 100f * mount.Hp / mount.MaxHp : 0f);
-        health.text = occupied ? $"체력 {mount.Hp} / {mount.MaxHp}" : layout.IsOpenSlot(selected) ? "부품을 장착할 수 있습니다" :
-            $"{layout.UnlockTime(selected) / 60}:{layout.UnlockTime(selected) % 60:00}에 해금";
-        damage.text = occupied ? mount.weapon.damage.ToString("0.#") : "—";
+        health.text = occupied ? $"{mount.Hp} / {mount.MaxHp}" : "—";
+        damage.text = occupied ? mount.weapon.damage.ToString("0.#") +
+            (mount.weapon.kind == WeaponKind.Shotgun ? $" × {mount.weapon.pellets}" : "") : "—";
         interval.text = occupied ? $"{mount.weapon.interval:0.00}초" : "—";
         range.text = occupied ? $"{mount.weapon.range:0.#}m" : "—";
         var part = player.AssemblyPart;
@@ -154,13 +165,19 @@ internal sealed class AssemblyScreen
             (compatible ? "선택한 슬롯에 장착할 수 있습니다" : "이 슬롯에는 장착할 수 없습니다") : "장착할 부품이 주변에 없습니다";
         install.text = part ? layout.TargetIsEmpty(part.Kind, selected) ? "장착" : "교체" : "주변 부품 없음";
         install.SetEnabled(compatible && IngameTutorial.Allows(TutorialAction.AssemblyInstall));
-        dismantle.text = occupied ? $"분해  (고철 +{WeaponLayout.ScrapValue(mount.weapon.kind)})" : "분해";
+        IngameUIStyle.Show(install, part);
+        IngameUIStyle.Show(overlay.Q("assembly-upgrade"), !part);
+        IngameUIStyle.Show(nearby, part);
+        IngameUIStyle.Show(condition, !part);
+        overlay.Q<Label>("assembly-dismantle-value").text = occupied ? $"+{WeaponLayout.ScrapValue(mount.weapon.kind)}" : "—";
         dismantle.SetEnabled(occupied && IngameTutorial.Allows(TutorialAction.AssemblyDismantle));
         overlay.Q<Button>("assembly-close").SetEnabled(IngameTutorial.Allows(TutorialAction.AssemblyClose));
+        overlay.Q<Button>("assembly-back").SetEnabled(IngameTutorial.Allows(TutorialAction.AssemblyClose));
         if (pendingPart && (pendingPart != part || !pendingPart.IsInReach())) pendingPart = null;
         IngameUIStyle.Show(confirm, pendingPart);
         footer.text = notice ?? "";
         pairing.text = PairingText();
+        IngameUIStyle.Show(pairing, pairing.text.Length > 0);
         board.MarkDirtyRepaint();
     }
 
@@ -253,8 +270,21 @@ internal sealed class AssemblyScreen
         var first = player.Layout.MountAt(0);
         var second = player.Layout.MountAt(1);
         return first?.weapon != null && second?.weapon != null && first != second && first.weapon.kind == second.weapon.kind
-            ? $"전방 {WeaponCatalog.ShortName(first.weapon.kind)} 2기 배치" : "";
+            ? "앞쪽 · 집중 사격" : "";
     }
+
+    static string Description(WeaponKind kind) => kind switch
+    {
+        WeaponKind.MachineGun => "전방의 적에게 빠르게 연속 사격",
+        WeaponKind.Shotgun => "가까운 적에게 강력한 한 방",
+        WeaponKind.Flamethrower => "가까운 적들을 화염으로 공격",
+        WeaponKind.Missile => "먼 거리의 적을 추적하는 미사일",
+        WeaponKind.Drill => "접근한 적을 드릴로 공격",
+        WeaponKind.Mine => "지뢰를 설치해 접근하는 적을 공격",
+        WeaponKind.Emp => "주변 적에게 전자기 펄스 방출",
+        WeaponKind.Harpoon => "적을 향해 작살 발사",
+        _ => ""
+    };
 
     void DrawBoard(MeshGenerationContext context)
     {
@@ -262,12 +292,12 @@ internal sealed class AssemblyScreen
         var mount = player.Layout.MountAt(selected);
         if (mount?.weapon != null)
         {
-            Vector2 origin = SlotPositions[selected] + Vector2.one * 29;
+            Vector2 origin = SlotPositions[selected] + Vector2.one * 41;
             Vector2 forward = (selected / 2) switch { 0 => Vector2.down, 1 => Vector2.right, 2 => Vector2.up, _ => Vector2.left };
             float arc = mount.weapon.kind == WeaponKind.Shotgun ? mount.weapon.spread : mount.weapon.arc;
             float distance = Mathf.Clamp(mount.weapon.range * 12f, 50f, 128f);
-            p.fillColor = new Color(Gold.r, Gold.g, Gold.b, .3f);
-            p.strokeColor = Gold;
+            p.fillColor = new Color(Gold.r, Gold.g, Gold.b, .06f);
+            p.strokeColor = new Color(Gold.r, Gold.g, Gold.b, .18f);
             p.lineWidth = 1.5f;
             p.BeginPath();
             p.MoveTo(origin);
@@ -280,16 +310,18 @@ internal sealed class AssemblyScreen
             p.Fill();
             p.Stroke();
         }
-        p.strokeColor = Muted;
-        p.lineWidth = 2f;
-        for (int i = 0; i < slots.Length; i++)
-            if (!player.Layout.IsOpenSlot(i)) DashedRect(p, new Rect(SlotPositions[i], Vector2.one * 58));
         var a = player.Layout.MountAt(0);
         var b = player.Layout.MountAt(1);
         if (a?.weapon != null && b?.weapon != null && a != b && a.weapon.kind == b.weapon.kind)
         {
-            p.strokeColor = Teal;
-            DashedRect(p, new Rect(233, 53, 138, 72));
+            p.strokeColor = new Color(Gold.r, Gold.g, Gold.b, .65f);
+            p.lineWidth = 2f;
+            p.BeginPath();
+            p.MoveTo(new Vector2(250, 58));
+            p.LineTo(new Vector2(250, 51));
+            p.LineTo(new Vector2(462, 51));
+            p.LineTo(new Vector2(462, 58));
+            p.Stroke();
         }
     }
 
@@ -469,21 +501,50 @@ internal sealed class PauseScreen
         overlay.Q<Button>("settings-back").clicked += CloseSettingsButton;
         var volume = overlay.Q<Slider>("settings-volume");
         var volumeValue = overlay.Q<Label>("settings-volume-value");
+        AudioListener.volume = Mathf.Clamp01(IngamePreferences.Volume);
         volume.SetValueWithoutNotify(AudioListener.volume);
         volumeValue.text = $"{Mathf.RoundToInt(AudioListener.volume * 100)}%";
-        volume.RegisterValueChangedCallback(e => { AudioListener.volume = e.newValue; volumeValue.text = $"{Mathf.RoundToInt(e.newValue * 100)}%"; });
+        volume.RegisterValueChangedCallback(e => { IngamePreferences.SetVolume(e.newValue); volumeValue.text = $"{Mathf.RoundToInt(e.newValue * 100)}%"; });
         var shake = overlay.Q<Slider>("settings-shake");
         var shakeValue = overlay.Q<Label>("settings-shake-value");
         shake.SetValueWithoutNotify(IngamePreferences.Shake);
         shakeValue.text = $"{Mathf.RoundToInt(IngamePreferences.Shake * 100)}%";
         shake.RegisterValueChangedCallback(e => { IngamePreferences.SetShake(e.newValue); shakeValue.text = $"{Mathf.RoundToInt(e.newValue * 100)}%"; });
-        var lowFlash = overlay.Q<Toggle>("settings-low-flash");
-        lowFlash.SetValueWithoutNotify(IngamePreferences.LowFlash);
-        lowFlash.RegisterValueChangedCallback(e => IngamePreferences.SetLowFlash(e.newValue));
+        BindSliderFill(volume);
+        BindSliderFill(shake);
+        BindSwitch("settings-hit-stop", IngamePreferences.HitStop, IngamePreferences.SetHitStop);
+        BindSwitch("settings-low-flash", IngamePreferences.LowFlash, IngamePreferences.SetLowFlash);
+        BindSwitch("settings-damage-numbers", IngamePreferences.DamageNumbers, IngamePreferences.SetDamageNumbers);
         ShowSettings(false);
-        overlay.RegisterCallback<GeometryChangedEvent>(_ => Fit(overlay, card, 604, 374));
+        overlay.RegisterCallback<GeometryChangedEvent>(_ => Resize());
         overlay.style.display = DisplayStyle.None;
     }
+
+    void BindSwitch(string name, bool value, Action<bool> apply)
+    {
+        var toggle = overlay.Q<Toggle>(name);
+        var state = overlay.Q<Label>(name + "-state");
+        toggle.SetValueWithoutNotify(value);
+        state.text = value ? "켜짐" : "꺼짐";
+        toggle.RegisterValueChangedCallback(e =>
+        {
+            apply(e.newValue);
+            state.text = e.newValue ? "켜짐" : "꺼짐";
+        });
+    }
+
+    static void BindSliderFill(Slider slider)
+    {
+        var track = slider.Q(className: "unity-base-slider__tracker");
+        if (track == null) return;
+        var fill = new VisualElement { pickingMode = PickingMode.Ignore };
+        fill.AddToClassList("settings-slider-fill");
+        track.Add(fill);
+        fill.style.width = Length.Percent(slider.value * 100f);
+        slider.RegisterValueChangedCallback(e => fill.style.width = Length.Percent(e.newValue * 100f));
+    }
+
+    void Resize() => Fit(overlay, card, 604, settingsOpen ? 464 : 374);
 
     void Navigate(string path)
     {
@@ -504,8 +565,10 @@ internal sealed class PauseScreen
         if (show && !IngameTutorial.Allows(TutorialAction.SettingsOpen)) return;
         if (settingsOpen != show) player.PlayWorkshopSound(show ? "UI/Open" : "UI/Close");
         settingsOpen = show;
+        card.style.height = show ? 440 : 350;
         menu.style.display = show ? DisplayStyle.None : DisplayStyle.Flex;
         IngameUIStyle.Show(settings, show);
+        Resize();
     }
 
     internal bool CloseSettings()
@@ -531,7 +594,7 @@ internal sealed class PauseScreen
         if (overlay.panel == null) return;
         ShowSettings(false);
         IngameUIStyle.Show(overlay, show);
-        if (show) { overlay.BringToFront(); Fit(overlay, card, 604, 374); }
+        if (show) { overlay.BringToFront(); Resize(); }
     }
 }
 
@@ -582,7 +645,6 @@ internal sealed class ResultScreen
 {
     readonly VisualElement overlay, card;
     readonly Label title, description, elapsed, kills, weaponCount, salvage;
-    readonly VisualElement[] mounts = new VisualElement[8];
     RunSummary shown;
 
     internal ResultScreen(VisualElement parent)
@@ -595,7 +657,6 @@ internal sealed class ResultScreen
         kills = overlay.Q<Label>("result-kills");
         weaponCount = overlay.Q<Label>("result-weapons");
         salvage = overlay.Q<Label>("result-salvage");
-        for (int i = 0; i < mounts.Length; i++) mounts[i] = overlay.Q($"result-mount-{i}");
         overlay.RegisterCallback<GeometryChangedEvent>(_ => Resize());
         var retry = overlay.Q<Button>("result-retry");
         retry.clicked += () =>
@@ -611,30 +672,23 @@ internal sealed class ResultScreen
         if (summary == null || shown == summary) return;
         shown = summary;
         bool victory = summary.Result == BossEncounterController.EncounterResult.Victory;
+        overlay.EnableInClassList("defeat", !victory);
         title.text = victory ? "승리!" : "패배";
         title.style.color = victory ? Text : IngameUIStyle.Red;
-        description.text = summary.Description;
+        description.text = victory ? "녹슨 무덤 탈출 성공!" :
+            summary.Description.Contains("제한 시간") ? "탈출 시간 초과" : "전차 파괴";
+        description.tooltip = summary.Description;
         int seconds = Mathf.FloorToInt(summary.ElapsedSeconds);
         elapsed.text = $"{seconds / 60}:{seconds % 60:00}";
         kills.text = summary.Kills.ToString();
-        weaponCount.text = $"{summary.WeaponCount}개";
-        salvage.text = $"{summary.Scrap} 장착 부품 {summary.WeaponCount}개";
-        for (int i = 0; i < mounts.Length; i++)
-        {
-            bool occupied = i < summary.Slots.Length && summary.Slots[i].Occupied;
-            mounts[i].style.backgroundColor = occupied
-                ? summary.Slots[i].Broken ? new Color(.44f, .33f, .29f) : new Color(.55f, .59f, .61f)
-                : new Color(.24f, .27f, .28f);
-            mounts[i].tooltip = occupied ? WeaponCatalog.NameOf(summary.Slots[i].Kind) + (summary.Slots[i].Broken ? " 파손" : "") : "빈 슬롯";
-            var icon = occupied ? IngameSpriteCatalog.DropWeapon(summary.Slots[i].Kind)?.sprite : null;
-            mounts[i].style.backgroundImage = icon ? new StyleBackground(icon) : new StyleBackground(StyleKeyword.None);
-        }
+        weaponCount.text = summary.WeaponCount.ToString();
+        salvage.text = summary.Scrap.ToString();
         overlay.style.display = DisplayStyle.Flex;
         overlay.BringToFront();
         Resize();
         overlay.Focus();
     }
 
-    void Resize() => IngameUIStyle.Fit(overlay, card, 720, 480, 32);
+    void Resize() => IngameUIStyle.Fit(overlay, card, 960, 540);
 
 }

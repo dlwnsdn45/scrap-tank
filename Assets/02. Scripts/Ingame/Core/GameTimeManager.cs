@@ -13,7 +13,7 @@ public class GameTimeManager : MonoBehaviour
 
     internal void HitStop(float duration)
     {
-        if (duration <= 0f) return;
+        if (duration <= 0f || !IngamePreferences.HitStop) return;
         if (hitStopped)
         {
             hitStopUntil = Mathf.Max(hitStopUntil, Time.unscaledTime + duration);
