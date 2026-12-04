@@ -361,6 +361,11 @@ internal sealed class IngameHud
         camera = Camera.main;
         stage = root.Q("v6-hud");
         minimap = stage.Q("minimap");
+        // Enlarge the map and its painted markers together; the HUD's viewport scale still applies.
+        minimap.style.width = 368f;
+        minimap.style.height = 224f;
+        minimap.style.paddingLeft = minimap.style.paddingRight = 20f;
+        minimap.style.paddingTop = minimap.style.paddingBottom = 20f;
         boostFill = stage.Q("boost-fill");
         nextEvent = stage.Q<Label>("next-event");
         boostState = stage.Q<Label>("boost-state");
@@ -375,7 +380,8 @@ internal sealed class IngameHud
             if (IngameTutorial.Allows(TutorialAction.PauseOpen)) player.SetPauseOpen(true);
         };
         // The marker is an authoring preview; the live map is painted from gameplay data.
-        minimap.Q("minimap-preview").style.display = DisplayStyle.None;
+        var preview = minimap.Q("minimap-preview");
+        if (preview != null) preview.style.display = DisplayStyle.None;
         minimap.generateVisualContent += DrawMap;
         root.RegisterCallback<GeometryChangedEvent>(_ => Resize(root));
         Resize(root);
@@ -664,7 +670,10 @@ internal sealed class ResultScreen
             var encounter = BossEncounterController.Instance;
             if (encounter && encounter.RestartRun()) retry.SetEnabled(false);
         };
-        overlay.Q<Button>("result-title").clicked += () => IngameUIStyle.LoadScene("Assets/00. Scenes/Title.unity");
+        // The single-button result layout omits the separate main-menu action.
+        var mainMenu = overlay.Q<Button>("result-title");
+        if (mainMenu != null)
+            mainMenu.clicked += () => IngameUIStyle.LoadScene("Assets/00. Scenes/Title.unity");
         overlay.style.display = DisplayStyle.None;
     }
     internal void Show(RunSummary summary)

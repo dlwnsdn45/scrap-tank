@@ -648,6 +648,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 75e8a0bdabbb4a3dbfd0ec4d32993581, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CrusherBossController
+  debrisFallDuration: 0.95
+  debrisFallHeight: 9
+  maxFallingDebris: 500
+  debrisSpacing: 4.5
+  debrisStartStagger: 0.22
+  hitFlashDuration: 0.065
+  hitEffectInterval: 0.12
+  chargeDustSpacing: 0.45
   maxHp: 1800
   introDuration: 2
   delayDuration: 1.5

@@ -25,6 +25,7 @@ internal sealed class IngameUIBinder : MonoBehaviour
     ResultScreen resultScreen;
     PauseScreen pauseScreen;
     IngameHud hudPresentation;
+    bool uiReady;
     IngameTutorial tutorial;
     Label fieldRepairLabel, fieldRepairHint, fieldRepairPercent;
     VisualElement fieldRepairPanel, fieldRepairTrack, fieldRepairFill;
@@ -52,7 +53,10 @@ internal sealed class IngameUIBinder : MonoBehaviour
     void Bind(PanelRenderer panel, VisualElement tree, int version)
     {
         var hud = tree?.Q("hud");
-        if (hud == null || hud == root) return;
+        if (hud == null) { uiReady = false; return; }
+        if (hud == root && uiReady) return;
+        // A reload callback can fail partway through binding. Never update that partial tree.
+        uiReady = false;
         tutorial?.Dispose();
         root = hud;
         healthLabel = root.Q<Label>("health-label");
@@ -88,6 +92,7 @@ internal sealed class IngameUIBinder : MonoBehaviour
             if (button.enabledInHierarchy)
                 player.PlayWorkshopSound(button.name.Contains("accept") ? "UI/Confirm" : "UI/Click");
         });
+        uiReady = true;
     }
 
     void BindBossHud()
@@ -225,7 +230,7 @@ internal sealed class IngameUIBinder : MonoBehaviour
 
     void LateUpdate()
     {
-        if (!player || root == null) return;
+        if (!uiReady || !player || root == null || hudPresentation == null) return;
         IngameUIStyle.Show(root, player.isActiveAndEnabled);
         if (!player.isActiveAndEnabled) return;
         var encounter = BossEncounterController.Instance;

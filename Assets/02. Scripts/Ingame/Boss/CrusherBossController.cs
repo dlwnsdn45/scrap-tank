@@ -5,7 +5,7 @@ using UnityEngine.Events;
 
 [DefaultExecutionOrder(-20)]
 [RequireComponent(typeof(Rigidbody2D), typeof(BoxCollider2D))]
-public sealed class CrusherBossController : CombatTarget
+public sealed partial class CrusherBossController : CombatTarget
 {
     public enum BossState
     {
@@ -97,9 +97,11 @@ public sealed class CrusherBossController : CombatTarget
     // 일시정지는 재생 위치 유지, 전투 종료는 모든 효과음 정지
     void Update()
     {
+        UpdateHitFeedback();
         bool finished = (player && !player.IsAlive) || (BossEncounterController.Instance &&
             BossEncounterController.Instance.Result != BossEncounterController.EncounterResult.Playing);
         bool paused = Time.timeScale == 0f;
+        UpdateFallingDebris(finished);
         for (int i = 0; i < bossSounds.Length; i++)
         {
             var source = bossSounds[i];
@@ -119,6 +121,9 @@ public sealed class CrusherBossController : CombatTarget
         base.OnDisable();
         IngameAudio.Stop(bossSounds);
         soundsPaused = false;
+        ClearHitFeedback();
+        HideFallingDebris();
+        if (combatDust) combatDust.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
     }
 
     public BossState State { get; private set; } = BossState.Idle;
@@ -150,6 +155,7 @@ public sealed class CrusherBossController : CombatTarget
         body = GetComponent<Rigidbody2D>();
         hitbox = GetComponent<BoxCollider2D>();
         hp = maxHp;
+        InitializeFeedback();
     }
 
     public void Initialize(PlayerController target, Rect battleArea)
@@ -218,10 +224,14 @@ public sealed class CrusherBossController : CombatTarget
         StateSound(next);
         stateElapsed = 0f;
         if (animator) animator.SetInteger("State", (int)next);
+        if (next == BossState.EruptReady) PrepareFallingDebris();
+        else if (next == BossState.Erupt) ImpactFallingDebris();
+        else HideFallingDebris();
         if (next == BossState.Charge)
         {
             chargeDirection = transform.up;
             travelled = 0f;
+            dustTravel = 0f;
             chargeHitPlayer = false;
         }
         else if (next == BossState.Erupt) ResolveEruption();
@@ -229,6 +239,8 @@ public sealed class CrusherBossController : CombatTarget
             WeakSide = (ArmorSide)UnityEngine.Random.Range(0, 4);
         else if (next == BossState.Dead)
         {
+            ClearHitFeedback();
+            EmitDust(body.position, Vector2.zero, 36, 1.8f);
             if (player) player.RecordKill();
             // State-based hazards and suction disappear immediately, including the UI telegraphs.
             eruptionA.Clear();
@@ -312,10 +324,15 @@ public sealed class CrusherBossController : CombatTarget
             }
         }
         body.position = to;
+        EmitChargeDust(from, to);
         travelled += distance;
         if (boundary || travelled >= chargeDistance - 0.001f)
         {
-            if (boundary) PlaySound(3);
+            if (boundary)
+            {
+                PlaySound(3);
+                ChargeImpactFeedback();
+            }
             repetitions++;
             EnterState(repetitions < 2 ? BossState.ChargeWait : BossState.Delay);
         }
@@ -378,7 +395,6 @@ public sealed class CrusherBossController : CombatTarget
             player.TakeDamage(eruptDamage, area.center);
             break;
         }
-        CombatParticles.Play("Impact", player.transform.position, Vector2.up);
     }
 
     public Vector2 SuctionVelocity(Vector2 position)
@@ -398,7 +414,8 @@ public sealed class CrusherBossController : CombatTarget
     {
         if (!IsTargetable || hit.Damage <= 0) return;
         int damage = hit.Damage;
-        if (State == BossState.Groggy && HitsWeakSide(hit))
+        bool weakHit = State == BossState.Groggy && HitsWeakSide(hit);
+        if (weakHit)
         {
             PlaySound(9);
             damage = Mathf.CeilToInt(damage * weakPointMultiplier);
@@ -406,6 +423,7 @@ public sealed class CrusherBossController : CombatTarget
         IngameDamageNumbers.Report(transform.position, Mathf.Min(hp, damage));
         hp = Mathf.Max(0, hp - damage);
         if (hp == 0) { EnterState(BossState.Dead); return; }
+        PlayHitFeedback(hit, weakHit);
         if (!PhaseTwo && hp <= maxHp * 0.5f)
         {
             PhaseTwo = true;
