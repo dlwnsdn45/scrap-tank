@@ -53,11 +53,20 @@ public class TitleAudioController : MonoBehaviour
         engine = DrivingSource(engineClip);
         sand = DrivingSource(sandClip);
         buttons = GetComponentsInChildren<Button>(true);
-        foreach (Button button in buttons) button.onClick.AddListener(QueueClick);
+        foreach (Button button in buttons)
+            if (button.transform.parent == null || button.transform.parent.name != "Buttons")
+                button.onClick.AddListener(QueueClick);
 
         panelStates = new bool[panels.Length];
         for (int i = 0; i < panels.Length; i++)
             panelStates[i] = panels[i] != null && panels[i].activeInHierarchy;
+    }
+
+    // 초기 생성 패널의 열림·닫힘 감지 등록
+    public void RegisterPanel(GameObject panel)
+    {
+        System.Array.Resize(ref panels, panels.Length + 1);
+        panels[panels.Length - 1] = panel;
     }
 
     private void QueueClick() => clicked = true;
