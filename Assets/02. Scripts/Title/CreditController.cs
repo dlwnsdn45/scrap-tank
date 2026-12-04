@@ -1,4 +1,5 @@
 using TMPro;
+using System.Collections.Generic;
 using UnityEngine.InputSystem;
 using System.Text.RegularExpressions;
 using UnityEngine;
@@ -11,6 +12,16 @@ public sealed class CreditController : MonoBehaviour
     [SerializeField] TMP_FontAsset font;
     [SerializeField] Sprite returnButtonSprite;
     [SerializeField] AudioClip bgmClip;
+    [SerializeField] Sprite combineTank, robotArrival, robotHeroPose;
+    [SerializeField] AudioClip combineClip, revealClip;
+    readonly HashSet<string> completedNames = new();
+    readonly HashSet<string> creditNames = new();
+    RectTransform combinationLayer;
+    Image[] flyingTanks, heroRays;
+    Image robotImage, combinationFlash;
+    AudioSource combinationAudio;
+    float combinationAge;
+    bool combinationPlayed, combining, combineSoundPlayed, revealed;
     [SerializeField, Range(0f, 1f)] float bgmVolume = 0.55f;
     AudioSource music;
     float musicFade;
@@ -77,6 +88,8 @@ public sealed class CreditController : MonoBehaviour
         text.color = new Color(0.96f, 0.92f, 0.79f);
         text.alignment = TextAlignmentOptions.Top;
         creditText = text;
+        foreach (Match match in Regex.Matches(credits, "<size=56>(.*?)</size>"))
+            creditNames.Add(match.Groups[1].Value);
         text.text = Regex.Replace(credits, "<size=56>(.*?)</size>", "<link=\"$1\"><size=56>$1</size></link>");
         text.raycastTarget = false;
         textRect = text.rectTransform;
@@ -154,6 +167,8 @@ public sealed class CreditController : MonoBehaviour
                 {
                     StartFountain(new Vector2((min.x + max.x) * 0.5f, min.y - 12f));
                     StartBackgroundFireworks();
+                    completedNames.Add(clickedName);
+                    if (!combinationPlayed && creditNames.Count > 0 && completedNames.IsSupersetOf(creditNames)) StartCombination();
                 }
             }
         }
@@ -282,6 +297,112 @@ public sealed class CreditController : MonoBehaviour
         }
         if (skyAge >= 3.3f) backgroundFireworks.gameObject.SetActive(false);
     }
+    // 모든 이름의 최대 밝기 달성 시 한 번만 합체
+    void StartCombination()
+    {
+        if (combineTank == null || robotArrival == null || robotHeroPose == null) return;
+        combinationPlayed = combining = true;
+        combinationAge = 0f;
+        combinationLayer = new GameObject("Tank Combination", typeof(RectTransform)).GetComponent<RectTransform>();
+        combinationLayer.SetParent(canvasRect, false);
+        combinationLayer.SetSiblingIndex(1);
+        combinationLayer.anchorMin = Vector2.zero;
+        combinationLayer.anchorMax = Vector2.one;
+        combinationLayer.offsetMin = combinationLayer.offsetMax = Vector2.zero;
+        heroRays = new Image[16];
+        for (int i = 0; i < heroRays.Length; i++)
+        {
+            heroRays[i] = CombinationImage("Hero Ray", null);
+            heroRays[i].rectTransform.pivot = new Vector2(0.5f, 0f);
+            heroRays[i].color = Color.clear;
+        }
+        flyingTanks = new Image[3];
+        for (int i = 0; i < flyingTanks.Length; i++) flyingTanks[i] = CombinationImage("Flying Tank", combineTank);
+        robotImage = CombinationImage("Combined Robot", robotArrival);
+        robotImage.enabled = false;
+        combinationFlash = CombinationImage("Assembly Flash", null);
+        combinationFlash.rectTransform.anchorMin = Vector2.zero;
+        combinationFlash.rectTransform.anchorMax = Vector2.one;
+        combinationFlash.rectTransform.offsetMin = combinationFlash.rectTransform.offsetMax = Vector2.zero;
+        combinationFlash.color = Color.clear;
+        combinationAudio = combinationLayer.gameObject.AddComponent<AudioSource>();
+        combinationAudio.playOnAwake = false;
+        combinationAudio.spatialBlend = 0f;
+        nameGlow.gameObject.SetActive(false);
+    }
+
+    Image CombinationImage(string objectName, Sprite sprite)
+    {
+        var image = new GameObject(objectName, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        image.transform.SetParent(combinationLayer, false);
+        image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+        image.sprite = sprite;
+        image.preserveAspect = sprite != null;
+        image.raycastTarget = false;
+        return image;
+    }
+
+    // 탱크 집결 → 섬광 → 로봇 등장 → 영웅 포즈
+    void UpdateCombination()
+    {
+        combinationAge += Time.unscaledDeltaTime;
+        float t = combinationAge;
+        float height = canvasRect.rect.height;
+        float width = canvasRect.rect.width;
+        float fade = 1f - Mathf.Clamp01(t - 6f);
+        creditText.alpha = Mathf.Lerp(1f, 0.15f, Mathf.Clamp01(t * 3f)) * fade + (1f - fade);
+        bool muted = PlayerPrefs.GetInt("Title.Sound.0.Muted", 0) == 1 || PlayerPrefs.GetInt("Title.Sound.2.Muted", 0) == 1;
+        combinationAudio.volume = muted ? 0f : 0.65f * fade
+            * Mathf.Clamp01(PlayerPrefs.GetFloat("Title.Sound.0.Volume", 1f))
+            * Mathf.Clamp01(PlayerPrefs.GetFloat("Title.Sound.2.Volume", 0.7f));
+        for (int i = 0; i < flyingTanks.Length; i++)
+        {
+            float p = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - i * 0.15f) / 2.1f));
+            Vector2 start = i == 0 ? new Vector2(-width * 0.7f, height * 0.3f)
+                : i == 1 ? new Vector2(width * 0.7f, height * 0.25f) : new Vector2(0f, -height * 0.8f);
+            var rect = flyingTanks[i].rectTransform;
+            rect.anchoredPosition = Vector2.Lerp(start, Vector2.zero, p);
+            rect.sizeDelta = Vector2.one * height * Mathf.Lerp(0.3f, 0.24f, p);
+            rect.localRotation = Quaternion.Euler(0f, 0f, (i - 1) * 180f * (1f - p));
+            flyingTanks[i].enabled = t < 2.6f;
+        }
+        if (t >= 2.1f && !combineSoundPlayed)
+        {
+            combineSoundPlayed = true;
+            if (combineClip != null) combinationAudio.PlayOneShot(combineClip);
+        }
+        float flash = Mathf.Clamp01(1f - Mathf.Abs(t - 2.6f) / 0.3f);
+        combinationFlash.color = new Color(1f, 0.95f, 0.72f, flash * 0.9f);
+        if (t >= 2.6f)
+        {
+            robotImage.enabled = true;
+            float rise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 2.6f) / 0.65f));
+            robotImage.rectTransform.sizeDelta = Vector2.one * height * Mathf.Lerp(0.45f, 0.76f, rise);
+            robotImage.color = new Color(1f, 1f, 1f, fade);
+            for (int i = 0; i < heroRays.Length; i++)
+            {
+                heroRays[i].rectTransform.sizeDelta = new Vector2(height * 0.035f, height * 0.6f * rise);
+                heroRays[i].rectTransform.localRotation = Quaternion.Euler(0f, 0f, i * 22.5f + t * 8f);
+                heroRays[i].color = new Color(1f, 0.8f, 0.3f, 0.16f * fade * rise);
+            }
+        }
+        if (t >= 3.4f && !revealed)
+        {
+            revealed = true;
+            robotImage.sprite = robotHeroPose;
+            if (revealClip != null) combinationAudio.PlayOneShot(revealClip);
+            StartBackgroundFireworks();
+        }
+        if (t >= 7f) EndCombination();
+    }
+
+    // 종료 또는 ESC 스킵 시 정리
+    void EndCombination()
+    {
+        combining = false;
+        creditText.alpha = 1f;
+        if (combinationLayer != null) Destroy(combinationLayer.gameObject);
+    }
     void OnDestroy()
     {
         if (glowMaterial != null) Destroy(glowMaterial);
@@ -340,11 +461,21 @@ public sealed class CreditController : MonoBehaviour
     {
         UpdateMusic();
         if (textRect == null || finished || SceneFadeController.IsTransitioning) return;
-        UpdateNameGlow();
+        if (!combining && skipSpeed == 0f) UpdateNameGlow();
         float end = canvasRect.rect.height + textHeight + 60f;
         // ESC 한 번으로 남은 크레딧을 약 0.5초 안에 스크롤
         if (Application.isFocused && Keyboard.current?.escapeKey.wasPressedThisFrame == true && skipSpeed == 0f)
+        {
+            if (combining) EndCombination();
             skipSpeed = Mathf.Max(scrollSpeed, (end - scrollPosition) / 0.5f);
+        }
+        if (combining)
+        {
+            UpdateCombination();
+            UpdateFountain();
+            UpdateBackgroundFireworks();
+            return;
+        }
         float speed = skipSpeed > 0f ? skipSpeed : scrollSpeed;
         scrollPosition = Mathf.Min(end, scrollPosition + speed * Time.unscaledDeltaTime);
         textRect.anchoredPosition = new Vector2(0f, scrollPosition);

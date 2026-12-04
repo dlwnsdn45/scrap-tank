@@ -228,6 +228,11 @@ MonoBehaviour:
   returnButtonSprite: {fileID: 21300000, guid: 87b87cc8c9658f944a33930c2fcd8894, type: 3}
   bgmClip: {fileID: 8300000, guid: dcf326748caa43399d5d0b3812feedb3, type: 3}
   bgmVolume: 0.55
+  combineTank: {fileID: 21300000, guid: bba97a909402d0640ad1efdb20eb5b4b, type: 3}
+  robotArrival: {fileID: 21300000, guid: b8a4c69bced44c79bfeb2e87a478d412, type: 3}
+  robotHeroPose: {fileID: 21300000, guid: 49735bc5a13d4fb8b65e376230c9015d, type: 3}
+  combineClip: {fileID: 8300000, guid: 14097909f89c4e0a8ca222469751abf3, type: 3}
+  revealClip: {fileID: 8300000, guid: 4274fb5772de4971ad82eb0693983ff9, type: 3}
   scrollSpeed: 75
   credits: "<size=64>만든 사람들</size>\n\n\n아이디어/팀장 기획\n<size=56>서동민</size>\n전체 기획\n\n\n서기 플머\n<size=56>이준우</size>\n인게임 로직\n\n\n팀원 플머\n<size=56>박주현</size>\nUI 로직\n\n\n팀원 그래픽\n<size=56>강지혁</size>\n배경, UI리소스\n\n\n팀원 그래픽\n<size=56>오예진</size>\n플레이어/적 캐릭터\n\n\n함께해 주셔서 감사합니다."
 --- !u!1660057539 &9223372036854775807
