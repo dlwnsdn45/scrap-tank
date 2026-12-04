@@ -276,7 +276,8 @@ internal sealed class IngameUIBinder : MonoBehaviour
         DrawFieldRepair();
         if (AssemblyOpen) assemblyScreen.Refresh();
         tutorial.Refresh();
-        if (encounter && encounter.Result != BossEncounterController.EncounterResult.Playing)
+        if (encounter && encounter.Result != BossEncounterController.EncounterResult.Playing &&
+            !SceneFadeController.IsTransitioning)
             resultScreen.Show(encounter.Summary);
     }
 
