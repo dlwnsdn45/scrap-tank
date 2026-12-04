@@ -31,8 +31,8 @@ public class SaveFilePanelController : MonoBehaviour
     [SerializeField] private TitleAudioController titleAudio;
 
     private readonly List<Selectable> blockedButtons = new();
-    private int selectedSlot = -1;
-    private int confirmedSlot = -1;
+    private int selectedSlot = 0;
+    private int confirmedSlot = 0;
     private bool HasCandidate => selectedSlot >= 0 && selectedSlot < slots.Length;
     public bool HasSelectedSlot => confirmedSlot >= 0 && confirmedSlot < slots.Length;
     public int SelectedSlot => confirmedSlot + 1;
@@ -65,6 +65,14 @@ public class SaveFilePanelController : MonoBehaviour
         Refresh();
     }
 
+    // 미선택 상태에서는 파일 1을 기본으로 확정
+    public void EnsureDefaultSelection()
+    {
+        if (HasSelectedSlot || slots.Length == 0) return;
+        selectedSlot = confirmedSlot = 0;
+        if (isActiveAndEnabled) Refresh();
+    }
+
     // 파일 선택 버튼으로 최종 확정
     public void ConfirmSelection()
     {
@@ -79,7 +87,7 @@ public class SaveFilePanelController : MonoBehaviour
     {
         if (titleAudio != null) titleAudio.PlayNotice("Workshop/ActionDenied");
         selectionWarning.text = "파일 선택이 확정되지 않았습니다. 슬롯을 누른 뒤 [파일 선택]을 눌러 주세요.";
-        selectionWarning.color = new Color(0.65f, 0.08f, 0.04f);
+        selectionWarning.color = new Color(1f, 0.65f, 0.42f);
         selectionWarning.gameObject.SetActive(true);
         EventSystem.current?.SetSelectedGameObject(slots[0].button.gameObject);
     }
@@ -93,7 +101,7 @@ public class SaveFilePanelController : MonoBehaviour
             slot.selectedMark.SetActive(i == selectedSlot);
             slot.button.image.color = i == confirmedSlot
                 ? new Color(0.55f, 0.9f, 0.65f) : i == selectedSlot
-                ? new Color(0.65f, 0.85f, 1f) : new Color(0.8f, 0.8f, 0.8f);
+                ? new Color(1f, 0.85f, 0.45f) : Color.white;
             slot.preview.color = slot.hasData
                 ? new Color(0.35f, 0.6f, 0.75f) : new Color(0.45f, 0.45f, 0.45f);
             slot.info.text = slot.hasData
@@ -103,7 +111,7 @@ public class SaveFilePanelController : MonoBehaviour
         deleteButton.interactable = HasCandidate && slots[selectedSlot].hasData;
         selectButton.interactable = HasCandidate && !HasSelectedSlot;
         selectionWarning.gameObject.SetActive(true);
-        selectionWarning.color = HasSelectedSlot ? new Color(0.05f, 0.4f, 0.15f) : new Color(0.2f, 0.2f, 0.2f);
+        selectionWarning.color = HasSelectedSlot ? new Color(0.65f, 1f, 0.8f) : new Color(0.96f, 0.92f, 0.79f);
         selectionWarning.text = HasSelectedSlot ? $"파일 {SelectedSlot} 선택 완료"
             : HasCandidate ? $"파일 {selectedSlot + 1}을 선택하려면 [파일 선택]을 눌러 주세요."
             : "슬롯을 누른 뒤 [파일 선택]을 눌러 주세요.";

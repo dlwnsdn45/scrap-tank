@@ -130,6 +130,7 @@ GameObject:
   - component: {fileID: 1518689478}
   - component: {fileID: 1518689477}
   - component: {fileID: 1518689476}
+  - component: {fileID: 2000000001}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -211,6 +212,29 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1518689475}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d95befadb5cc4231ace469b1f5c13475, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::CreditController
+  font: {fileID: 11400000, guid: 2b0a7615aea94ece8e684e0e7afb5c7d, type: 2}
+  returnButtonSprite: {fileID: 21300000, guid: 87b87cc8c9658f944a33930c2fcd8894, type: 3}
+  bgmClip: {fileID: 8300000, guid: dcf326748caa43399d5d0b3812feedb3, type: 3}
+  bgmVolume: 0.55
+  combineTank: {fileID: 21300000, guid: bba97a909402d0640ad1efdb20eb5b4b, type: 3}
+  robotArrival: {fileID: 21300000, guid: b8a4c69bced44c79bfeb2e87a478d412, type: 3}
+  robotHeroPose: {fileID: 21300000, guid: 49735bc5a13d4fb8b65e376230c9015d, type: 3}
+  combineClip: {fileID: 8300000, guid: 14097909f89c4e0a8ca222469751abf3, type: 3}
+  revealClip: {fileID: 8300000, guid: 4274fb5772de4971ad82eb0693983ff9, type: 3}
+  scrollSpeed: 75
+  credits: "<size=64>만든 사람들</size>\n\n\n아이디어/팀장 기획\n<size=56>서동민</size>\n전체 기획\n\n\n서기 플머\n<size=56>이준우</size>\n인게임 로직\n\n\n팀원 플머\n<size=56>박주현</size>\nUI 로직\n\n\n팀원 그래픽\n<size=56>강지혁</size>\n배경, UI리소스\n\n\n팀원 그래픽\n<size=56>오예진</size>\n플레이어/적 캐릭터\n\n\n함께해 주셔서 감사합니다."
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

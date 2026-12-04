@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 [DefaultExecutionOrder(-100)]
@@ -16,6 +17,13 @@ public sealed class BossEncounterController : MonoBehaviour
     [SerializeField] CircleCollider2D exitTrigger;
     [SerializeField] AudioSource battleMusic, bossMusic, resultMusic;
     [SerializeField] AudioClip victoryClip, defeatClip;
+    [Header("클리어 씬 전환")]
+    [SerializeField] string creditScene = "Assets/00. Scenes/Credit.unity";
+    [SerializeField, Min(0f)] float creditTransitionDuration = 0.4f;
+    [SerializeField] ScrapSceneTransition.Assets transitionAssets = new();
+    [SerializeField] bool enableTestClear = true;
+    int clearInputIndex;
+    float lastClearInputTime;
     [Header("Schedule")]
     [SerializeField, Min(1f)] float bossSpawnTime = 390f;
     [SerializeField, Min(1f)] float deadline = 480f;
@@ -87,6 +95,7 @@ public sealed class BossEncounterController : MonoBehaviour
 
     void Update()
     {
+        CheckTestClear();
         if (SaveTutorialSession.Active || Result != EncounterResult.Playing || !player || !GameTimeManager.Instance) return;
         float elapsed = GameTimeManager.Instance.ElapsedSeconds;
         // 마지막 30초에만 간헐적으로 경고
@@ -109,6 +118,34 @@ public sealed class BossEncounterController : MonoBehaviour
         }
         if (!spawned && elapsed >= bossSpawnTime) SpawnBoss();
         if (ExitOpen && player.Overlaps(exitTrigger)) TryEscape();
+    }
+
+    // 두벌식 '클리어' 입력 감지 (한영 상태 무관)
+    void CheckTestClear()
+    {
+        var keyboard = Keyboard.current;
+        if (!enableTestClear || !Application.isFocused || keyboard == null || !player ||
+            Result != EncounterResult.Playing || SceneFadeController.IsTransitioning)
+        {
+            clearInputIndex = 0;
+            return;
+        }
+        if (Time.unscaledTime - lastClearInputTime > 5f || keyboard.escapeKey.wasPressedThisFrame ||
+            keyboard.backspaceKey.wasPressedThisFrame) clearInputIndex = 0;
+        const string command = "zmffldj";
+        foreach (var key in keyboard.allKeys)
+        {
+            if (!key.wasPressedThisFrame) continue;
+            string name = key.keyCode.ToString();
+            if (name.Length != 1 || !char.IsLetter(name[0])) continue;
+            char input = char.ToLowerInvariant(name[0]);
+            lastClearInputTime = Time.unscaledTime;
+            clearInputIndex = input == command[clearInputIndex] ? clearInputIndex + 1 : input == command[0] ? 1 : 0;
+            if (clearInputIndex != command.Length) continue;
+            clearInputIndex = 0;
+            Finish(EncounterResult.Victory);
+            return;
+        }
     }
 
     [ContextMenu("Spawn Boss Now")]
@@ -161,13 +198,32 @@ public sealed class BossEncounterController : MonoBehaviour
         // 결과 음악은 시간이 멈춘 상태에서도 한 번 재생
         resultMusic.clip = result == EncounterResult.Victory ? victoryClip : defeatClip;
         if (resultMusic.clip) resultMusic.Play();
-        if (result == EncounterResult.Victory) onVictory.Invoke();
+        if (result == EncounterResult.Victory)
+        {
+            onVictory.Invoke();
+            MoveToCredits();
+        }
         else onDefeat.Invoke();
+    }
+
+    // 타이틀과 같은 철판 연출로 크레딧 이동
+    void MoveToCredits()
+    {
+        if (SceneFadeController.IsTransitioning) return;
+        if (!Application.CanStreamedLevelBeLoaded(creditScene))
+        {
+            Debug.LogError($"크레딧 씬을 불러올 수 없습니다: {creditScene}", this);
+            return;
+        }
+        timeScaleBeforeFinish = 1f;
+        Time.timeScale = 1f;
+        ScrapSceneTransition.LoadScene(creditScene, transitionAssets, creditTransitionDuration);
+        if (!SceneFadeController.IsTransitioning) Time.timeScale = 0f;
     }
 
     public bool RestartRun()
     {
-        if (restarting || Result == EncounterResult.Playing) return false;
+        if (restarting || Result == EncounterResult.Playing || SceneFadeController.IsTransitioning) return false;
         string scenePath = gameObject.scene.path;
         if (!Application.CanStreamedLevelBeLoaded(scenePath))
         {
