@@ -31,8 +31,8 @@ public class SaveFilePanelController : MonoBehaviour
     [SerializeField] private TitleAudioController titleAudio;
 
     private readonly List<Selectable> blockedButtons = new();
-    private int selectedSlot = -1;
-    private int confirmedSlot = -1;
+    private int selectedSlot = 0;
+    private int confirmedSlot = 0;
     private bool HasCandidate => selectedSlot >= 0 && selectedSlot < slots.Length;
     public bool HasSelectedSlot => confirmedSlot >= 0 && confirmedSlot < slots.Length;
     public int SelectedSlot => confirmedSlot + 1;
@@ -63,6 +63,14 @@ public class SaveFilePanelController : MonoBehaviour
         if (selectedSlot != index) confirmedSlot = -1;
         selectedSlot = index;
         Refresh();
+    }
+
+    // 미선택 상태에서는 파일 1을 기본으로 확정
+    public void EnsureDefaultSelection()
+    {
+        if (HasSelectedSlot || slots.Length == 0) return;
+        selectedSlot = confirmedSlot = 0;
+        if (isActiveAndEnabled) Refresh();
     }
 
     // 파일 선택 버튼으로 최종 확정
