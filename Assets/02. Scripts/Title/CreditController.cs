@@ -29,7 +29,7 @@ public sealed class CreditController : MonoBehaviour
     [SerializeField, TextArea(10, 30)] string credits;
     RectTransform canvasRect, textRect;
     float textHeight, scrollPosition;
-    Button returnButton;
+    Button returnButton, retryButton;
     bool finished;
     float skipSpeed;
     TextMeshProUGUI creditText, nameGlow;
@@ -411,37 +411,44 @@ public sealed class CreditController : MonoBehaviour
     // 크레딧 종료 후 복귀 버튼 표시
     void BuildReturnButton()
     {
-        var image = new GameObject("Return To Title", typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<Image>();
+        returnButton = BuildEndButton("Return To Title", "타이틀로 돌아가기", 0.14f, 0.48f, "Title");
+        retryButton = BuildEndButton("Retry", "다시하기", 0.52f, 0.86f, "Ingame");
+    }
+
+    Button BuildEndButton(string objectName, string caption, float left, float right, string scene)
+    {
+        var image = new GameObject(objectName, typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<Image>();
         image.transform.SetParent(canvasRect, false);
         image.sprite = returnButtonSprite;
-        image.rectTransform.anchorMin = new Vector2(0.33f, 0.42f);
-        image.rectTransform.anchorMax = new Vector2(0.67f, 0.56f);
+        image.rectTransform.anchorMin = new Vector2(left, 0.42f);
+        image.rectTransform.anchorMax = new Vector2(right, 0.56f);
         image.rectTransform.offsetMin = image.rectTransform.offsetMax = Vector2.zero;
-        returnButton = image.GetComponent<Button>();
-        returnButton.targetGraphic = image;
-        returnButton.onClick.AddListener(ReturnToTitle);
+        var button = image.GetComponent<Button>();
+        button.targetGraphic = image;
+        button.onClick.AddListener(() => LoadEndScene(scene));
         var label = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
         label.transform.SetParent(image.transform, false);
         label.rectTransform.anchorMin = new Vector2(0.08f, 0.15f);
         label.rectTransform.anchorMax = new Vector2(0.92f, 0.85f);
         label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
         label.font = font;
-        label.text = "타이틀로 돌아가기";
+        label.text = caption;
         label.enableAutoSizing = true;
         label.fontSizeMin = 18;
         label.fontSizeMax = 42;
         label.alignment = TextAlignmentOptions.Center;
         label.color = new Color(0.16f, 0.17f, 0.14f);
         label.raycastTarget = false;
-        returnButton.gameObject.SetActive(false);
+        button.gameObject.SetActive(false);
+        return button;
     }
 
-    // 중복 클릭을 막고 타이틀로 복귀
-    void ReturnToTitle()
+    // 중복 클릭을 막고 선택한 씬으로 이동
+    void LoadEndScene(string scene)
     {
         if (SceneFadeController.IsTransitioning) return;
-        SceneFadeController.LoadScene("Assets/00. Scenes/Title.unity", 0.4f);
-        if (SceneFadeController.IsTransitioning) returnButton.interactable = false;
+        SceneFadeController.LoadScene($"Assets/00. Scenes/{scene}.unity", 0.4f);
+        if (SceneFadeController.IsTransitioning) returnButton.interactable = retryButton.interactable = false;
     }
 
     // 저장된 음량과 음소거를 반영하고 씬 전환 때 페이드
@@ -487,6 +494,7 @@ public sealed class CreditController : MonoBehaviour
         if (fountainLayer != null) fountainLayer.gameObject.SetActive(false);
         textRect.gameObject.SetActive(false);
         returnButton.gameObject.SetActive(true);
+        retryButton.gameObject.SetActive(true);
         EventSystem.current?.SetSelectedGameObject(returnButton.gameObject);
     }
 }

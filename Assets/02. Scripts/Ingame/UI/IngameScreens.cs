@@ -668,7 +668,11 @@ internal sealed class ResultScreen
         retry.clicked += () =>
         {
             var encounter = BossEncounterController.Instance;
-            if (encounter && encounter.RestartRun()) retry.SetEnabled(false);
+            if (!encounter) return;
+            // 승리 확인 후 크레딧 이동
+            bool started = encounter.Result == BossEncounterController.EncounterResult.Victory
+                ? encounter.MoveToCredits() : encounter.RestartRun();
+            if (started) retry.SetEnabled(false);
         };
         // The single-button result layout omits the separate main-menu action.
         var mainMenu = overlay.Q<Button>("result-title");

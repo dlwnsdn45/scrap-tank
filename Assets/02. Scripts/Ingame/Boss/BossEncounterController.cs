@@ -201,24 +201,24 @@ public sealed class BossEncounterController : MonoBehaviour
         if (result == EncounterResult.Victory)
         {
             onVictory.Invoke();
-            MoveToCredits();
         }
         else onDefeat.Invoke();
     }
 
     // 타이틀과 같은 철판 연출로 크레딧 이동
-    void MoveToCredits()
+    public bool MoveToCredits()
     {
-        if (SceneFadeController.IsTransitioning) return;
+        if (Result != EncounterResult.Victory || restarting || SceneFadeController.IsTransitioning) return false;
         if (!Application.CanStreamedLevelBeLoaded(creditScene))
         {
             Debug.LogError($"크레딧 씬을 불러올 수 없습니다: {creditScene}", this);
-            return;
+            return false;
         }
         timeScaleBeforeFinish = 1f;
         Time.timeScale = 1f;
         ScrapSceneTransition.LoadScene(creditScene, transitionAssets, creditTransitionDuration);
         if (!SceneFadeController.IsTransitioning) Time.timeScale = 0f;
+        return SceneFadeController.IsTransitioning;
     }
 
     public bool RestartRun()
